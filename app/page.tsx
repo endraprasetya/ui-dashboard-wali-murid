@@ -7,6 +7,7 @@ import { JadwalAsasWali } from '@/components/dashboard/jadwal-asas-wali'
 import { MateriHafalanAsasWali } from '@/components/dashboard/materi-hafalan-asas'
 import { InformasiKeuanganBeranda } from '@/components/dashboard/informasi-keuangan-beranda'
 import { PengingatAsasWali } from '@/components/dashboard/pengingat-asas-wali'
+import { PengingatRaporWali } from '@/components/dashboard/pengingat-rapor-wali'
 import { PortalGagal, PortalKerangka } from '@/components/dashboard/portal-kerangka'
 import { UjianBanner } from '@/components/dashboard/ujian-banner'
 import { UjianQiroahRiwayat } from '@/components/dashboard/ujian-qiroah-riwayat'
@@ -59,6 +60,7 @@ export default async function DashboardPage() {
       <DataBelumLengkap kurang={diri.kurang} belumTertaut={!diri.data && !diri.error} pesan={diri.error} />
       <GreetingHero student={dashboard.student} />
       <PengingatAsasWali />
+      <PengingatRaporWali />
       <BannerKeringananWali pengajuan={keringanan} bolehAjukan={bolehAjukan} tunggakan={keuangan.ringkas.belumTerbayar} />
       <InformasiKeuanganBeranda
         error={keuangan.error}

@@ -1,22 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { BATAS_PENGINGAT_ASAS_WIB, pengingatAsasAktif, SYARAT_UJIAN_ASAS } from '@/lib/pengingat-asas'
+import { gunakanJadwalBannerWib } from '@/lib/jadwal-banner-wib-client'
+import { BATAS_PENGINGAT_ASAS_WIB, SYARAT_UJIAN_ASAS } from '@/lib/pengingat-asas'
 
 const HURUF = ['a', 'b', 'c', 'd', 'e', 'f'] as const
 
 export function PengingatAsasWali() {
-  const [tampil, setTampil] = useState(() => pengingatAsasAktif())
-
-  useEffect(() => {
-    const segarkan = () => setTampil(pengingatAsasAktif())
-    segarkan()
-    const sisa = Date.parse(BATAS_PENGINGAT_ASAS_WIB) - Date.now()
-    if (sisa <= 0) return
-    const waktu = window.setTimeout(segarkan, Math.min(sisa + 500, 2_000_000_000))
-    return () => window.clearTimeout(waktu)
-  }, [])
+  const tampil = gunakanJadwalBannerWib({ akhir: BATAS_PENGINGAT_ASAS_WIB })
 
   if (!tampil) return null
 
