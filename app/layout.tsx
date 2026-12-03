@@ -1,6 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, Amiri } from 'next/font/google'
+import { LayarPemeliharaan } from '@/components/layar-pemeliharaan'
+import { pemeliharaanAktif } from '@/lib/pemeliharaan'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -41,11 +43,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const dalamPemeliharaan = pemeliharaanAktif()
+
   return (
     <html lang="id" className={`${jakarta.variable} ${amiri.variable}`}>
       <body className="antialiased">
-        {children}
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {dalamPemeliharaan ? <LayarPemeliharaan /> : children}
+        {!dalamPemeliharaan && process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
   )

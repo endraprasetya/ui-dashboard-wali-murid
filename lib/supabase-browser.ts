@@ -10,6 +10,9 @@ function supabaseUrl() {
 }
 
 export function getSupabaseBrowser(): SupabaseClient {
+  if (process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true') {
+    throw new Error('Portal dalam pemeliharaan.')
+  }
   if (client) return client
   const url = supabaseUrl()
   const key = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '').trim()
