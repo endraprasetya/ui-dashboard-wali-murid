@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, FileText, X } from 'lucide-react'
 import { kirimPengajuanKeringanan } from '@/lib/keringanan-actions'
@@ -8,9 +8,12 @@ import { NoticeStatusKeringanan } from '@/components/dashboard/notice-status-ker
 import { PratinjauSuratRekomendasi } from '@/components/dashboard/pratinjau-surat-keringanan'
 import {
   formatTanggalKeringanan,
+  bolehTampilTombolAjukanKegiatan,
   JENIS_KEGIATAN_PENGAJUAN,
+  jenisKegiatanSudahDiajukan,
   judulPengajuanKegiatan,
   labelMekanismePelunasan,
+  labelOpsiJenisKegiatan,
   MEKANISME_PELUNASAN,
   rupiahKeringanan,
   tanggalLokalJakarta,
@@ -56,11 +59,13 @@ function kelasStatus(status: StatusPengajuanKeringanan) {
 export function ModalAjukanKegiatan({
   buka,
   tunggakan,
+  daftarPengajuan = [],
   onTutup,
   onSukses,
 }: {
   buka: boolean
   tunggakan: number
+  daftarPengajuan?: PengajuanKeringanan[]
   onTutup: () => void
   onSukses: (pengajuan?: PengajuanKeringanan | null) => void
 }) {
@@ -72,12 +77,33 @@ export function ModalAjukanKegiatan({
   const [menyimpan, setMenyimpan] = useState(false)
   const [galat, setGalat] = useState('')
 
+  const riwayat = useMemo(() => daftarPengajuan.filter(Boolean), [daftarPengajuan])
+  const opsiTersedia = useMemo(
+    () => JENIS_KEGIATAN_PENGAJUAN.some((opsi) => !jenisKegiatanSudahDiajukan(riwayat, opsi)),
+    [riwayat],
+  )
+
+  useEffect(() => {
+    if (!buka || !jenis) return
+    if (jenisKegiatanSudahDiajukan(riwayat, jenis)) setJenis('')
+  }, [buka, jenis, riwayat])
+
   if (!buka) return null
 
   const kirim = async (event: FormEvent) => {
     event.preventDefault()
     setMenyimpan(true)
     setGalat('')
+    if (!jenis || jenisKegiatanSudahDiajukan(riwayat, jenis)) {
+      setGalat('Jenis kegiatan ini sudah diajukan atau belum dipilih.')
+      setMenyimpan(false)
+      return
+    }
+    if (!opsiTersedia) {
+      setGalat('Semua jenis kegiatan sudah pernah diajukan.')
+      setMenyimpan(false)
+      return
+    }
     const angkaAngsuran = Number(String(angsuran).replace(/\D/g, ''))
     const hasil = await kirimPengajuanKeringanan({
       jenisKegiatan: jenis,
@@ -116,14 +142,27 @@ export function ModalAjukanKegiatan({
           </div>
           <label className="block text-xs font-semibold text-foreground">
             Jenis Kegiatan / Keperluan
-            <select required value={jenis} onChange={(e) => setJenis(e.target.value)} className="mt-1 w-full rounded-xl border bg-background px-3 py-2.5 text-sm">
+            <select
+              required
+              value={jenis}
+              onChange={(e) => setJenis(e.target.value)}
+              className="mt-1 w-full rounded-xl border bg-background px-3 py-2.5 text-sm"
+            >
               <option value="">Pilih jenis kegiatan</option>
-              {JENIS_KEGIATAN_PENGAJUAN.map((opsi) => (
-                <option key={opsi} value={opsi}>
-                  {opsi}
-                </option>
-              ))}
+              {JENIS_KEGIATAN_PENGAJUAN.map((opsi) => {
+                const terkunci = Boolean(jenisKegiatanSudahDiajukan(riwayat, opsi))
+                return (
+                  <option key={opsi} value={opsi} disabled={terkunci}>
+                    {labelOpsiJenisKegiatan(opsi, riwayat)}
+                  </option>
+                )
+              })}
             </select>
+            {!opsiTersedia ? (
+              <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                Semua jenis kegiatan sudah pernah diajukan. Pantau status pada riwayat di bawah.
+              </p>
+            ) : null}
           </label>
           <label className="block text-xs font-semibold text-foreground">
             Alasan Pengajuan Rekomendasi
@@ -170,7 +209,11 @@ export function ModalAjukanKegiatan({
             <button type="button" onClick={onTutup} className="flex-1 rounded-xl border py-2.5 text-sm font-semibold">
               Batal
             </button>
-            <button type="submit" disabled={menyimpan} className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-60">
+            <button
+              type="submit"
+              disabled={menyimpan || !opsiTersedia}
+              className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-60"
+            >
               {menyimpan ? 'Mengirim...' : 'Kirim pengajuan'}
             </button>
           </div>
@@ -209,7 +252,7 @@ export function TombolAjukanKeringanan({
   }, [daftar, lokal, pengajuan])
   const terkini = riwayat[0] ?? pengajuan
   const status: StatusPengajuanKeringanan | null = terkini?.statusPersetujuan ?? null
-  const bolehAjukan = !yatim && tunggakan > 0 && (!status || status === 'Ditolak')
+  const bolehAjukan = bolehTampilTombolAjukanKegiatan({ belumTerbayar: tunggakan, yatim })
   const judulKartu = judulPengajuanKegiatan(terkini?.jenisKegiatan)
 
   const tutupKonfirmasiAwal = () => {
@@ -291,6 +334,7 @@ export function TombolAjukanKeringanan({
       <ModalAjukanKegiatan
         buka={modal}
         tunggakan={tunggakan}
+        daftarPengajuan={riwayat}
         onTutup={() => setModal(false)}
         onSukses={(hasil) => {
           if (hasil?.id) setLokal((sekarang) => [hasil, ...sekarang])

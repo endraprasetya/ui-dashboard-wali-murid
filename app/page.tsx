@@ -14,7 +14,7 @@ import { UjianQiroahRiwayat } from '@/components/dashboard/ujian-qiroah-riwayat'
 import { ambilKeuanganAmpss } from '@/lib/ampss'
 import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
 import { muatMateriHafalanAsas } from '@/lib/materi-hafalan-asas'
-import { perluPengajuanKarenaTagihan } from '@/lib/kelayakan-asas'
+import { bolehTampilTombolAjukanKegiatan } from '@/lib/pengajuan-keringanan-tampilan'
 import { muatPortal } from '@/lib/muat-portal'
 import { dalamLimaHariSejakUjian } from '@/lib/ujian-rentang'
 
@@ -27,26 +27,15 @@ export default async function DashboardPage() {
   if (gagal || !dashboard.student) return <PortalGagal pesan={gagal || 'Data siswa belum bisa dimuat.'} />
 
   const keuangan = await ambilKeuanganAmpss(dashboard.student.idSiswa, dashboard.student.nis)
+  const daftarKeringanan = await muatPengajuanUntukNis([dashboard.student.nis, dashboard.student.idSiswa])
   const keringanan =
-    pengajuanTerbaru(
-      await muatPengajuanUntukNis([dashboard.student.nis, dashboard.student.idSiswa]),
-      dashboard.student.nis,
-      dashboard.student.idSiswa,
-    ) ?? null
+    pengajuanTerbaru(daftarKeringanan, dashboard.student.nis, dashboard.student.idSiswa) ?? null
   const materiHafalan = await muatMateriHafalanAsas(dashboard.student.idSiswa, dashboard.student.nis)
-  const jenisKelamin = diri.data?.jenis_kelamin
-  const konteksSyarat = {
-    kelas: dashboard.student.kelas,
-    jenisKelamin,
-    tagihan: keuangan.tagihan,
+  const bolehAjukan = bolehTampilTombolAjukanKegiatan({
+    belumTerbayar: keuangan.ringkas.belumTerbayar,
+    errorKeuangan: keuangan.error,
     yatim: keuangan.yatim,
-  }
-  const statusPengajuan = keringanan?.statusPersetujuan ?? null
-  const bolehAjukan =
-    !keuangan.error &&
-    keuangan.ringkas.belumTerbayar > 0 &&
-    (!statusPengajuan || statusPengajuan === 'Ditolak') &&
-    perluPengajuanKarenaTagihan(konteksSyarat)
+  })
   const hasilTerbaru = dashboard.rekapanUjian.filter((row) => dalamLimaHariSejakUjian(row.tanggal_ujian)).slice(0, 3)
   const profil = {
     nama: dashboard.student.name,
@@ -61,7 +50,12 @@ export default async function DashboardPage() {
       <GreetingHero student={dashboard.student} />
       <PengingatAsasWali />
       <PengingatRaporWali />
-      <BannerKeringananWali pengajuan={keringanan} bolehAjukan={bolehAjukan} tunggakan={keuangan.ringkas.belumTerbayar} />
+      <BannerKeringananWali
+        pengajuan={keringanan}
+        bolehAjukan={bolehAjukan}
+        tunggakan={keuangan.ringkas.belumTerbayar}
+        daftarPengajuan={daftarKeringanan}
+      />
       <InformasiKeuanganBeranda
         error={keuangan.error}
         belumTerbayar={keuangan.ringkas.belumTerbayar}

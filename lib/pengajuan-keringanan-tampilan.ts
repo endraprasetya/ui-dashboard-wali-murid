@@ -41,6 +41,43 @@ export const MEKANISME_PELUNASAN = ['Cash / Tunai', 'Mengangsur tiap bulan'] as 
 export type JenisKegiatanPengajuan = (typeof JENIS_KEGIATAN_PENGAJUAN)[number]
 export type MekanismePelunasan = (typeof MEKANISME_PELUNASAN)[number]
 
+function kunciJenisKegiatan(jenis?: string) {
+  return String(jenis || '').trim().toLowerCase()
+}
+
+/** Tombol ajukan tampil bila masih ada tunggakan AMPS (`ringkas.belumTerbayar`). */
+export function bolehTampilTombolAjukanKegiatan(input: {
+  belumTerbayar: number
+  errorKeuangan?: string | null
+  yatim?: boolean
+}) {
+  if (input.yatim) return false
+  if (input.errorKeuangan) return false
+  return input.belumTerbayar > 0
+}
+
+export function pengajuanKegiatanMasihAktif(status: StatusPengajuanKeringanan) {
+  return status === 'Pending' || status === 'Disetujui'
+}
+
+/** Riwayat yang belum ditolak untuk jenis kegiatan sama — cegah pengajuan ganda. */
+export function jenisKegiatanSudahDiajukan(daftar: PengajuanKeringanan[], jenis: string) {
+  const kunci = kunciJenisKegiatan(jenis)
+  if (!kunci) return null
+  return (
+    daftar.find(
+      (item) =>
+        kunciJenisKegiatan(item.jenisKegiatan) === kunci && pengajuanKegiatanMasihAktif(item.statusPersetujuan),
+    ) ?? null
+  )
+}
+
+export function labelOpsiJenisKegiatan(opsi: JenisKegiatanPengajuan, daftar: PengajuanKeringanan[]) {
+  const ada = jenisKegiatanSudahDiajukan(daftar, opsi)
+  if (!ada) return opsi
+  return `${opsi} — Sudah diajukan (${ada.statusPersetujuan})`
+}
+
 export function judulPengajuanKegiatan(jenis?: string) {
   const nama = String(jenis || '').trim()
   return nama ? `Pengajuan mengikuti kegiatan ${nama}` : 'Pengajuan mengikuti kegiatan'

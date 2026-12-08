@@ -185,12 +185,13 @@ export async function ajukanKeringanan(input: {
   }
 
   const sudah = await muatPengajuanUntukNis([nis])
-  const aktif = pengajuanTerbaru(sudah, nis)
-  if (aktif?.statusPersetujuan === 'Pending') {
-    throw new Error('Pengajuan sebelumnya masih menunggu persetujuan Kepala Sekolah.')
-  }
-  if (aktif?.statusPersetujuan === 'Disetujui') {
-    throw new Error('Pengajuan ananda ini sudah disetujui.')
+  const kunciJenis = jenisKegiatan.trim().toLowerCase()
+  const duplikat = sudah.find((item) => {
+    const sama = String(item.jenisKegiatan || '').trim().toLowerCase() === kunciJenis
+    return sama && item.statusPersetujuan !== 'Ditolak'
+  })
+  if (duplikat) {
+    throw new Error(`Pengajuan untuk ${jenisKegiatan} sudah pernah diajukan.`)
   }
 
   const keteranganMekanisme = mengangsur

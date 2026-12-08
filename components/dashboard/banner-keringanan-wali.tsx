@@ -36,10 +36,12 @@ export function BannerKeringananWali({
   pengajuan,
   bolehAjukan = false,
   tunggakan = 0,
+  daftarPengajuan = [],
 }: {
   pengajuan: PengajuanKeringanan | null
   bolehAjukan?: boolean
   tunggakan?: number
+  daftarPengajuan?: PengajuanKeringanan[]
 }) {
   const router = useRouter()
   const [surat, setSurat] = useState(false)
@@ -106,6 +108,7 @@ export function BannerKeringananWali({
       <ModalAjukanKegiatan
         buka={modal}
         tunggakan={tunggakan}
+        daftarPengajuan={daftarPengajuan}
         onTutup={() => setModal(false)}
         onSukses={() => {
           setModal(false)

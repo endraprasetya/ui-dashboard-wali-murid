@@ -3,11 +3,7 @@
 import {
   AKHIR_PENGINGAT_RAPOR_WIB,
   AWAL_PENGINGAT_RAPOR_WIB,
-  DAFTAR_TUNGGAKAN_RAPOR_KEPSEK,
-  JUDUL_BAGIAN_TUNGGAKAN_RAPOR_ASAS,
-  KALIMAT_PENGAMBILAN_RAPOR_KEPSEK,
   PEMBUKA_PENGINGAT_RAPOR_ASAS,
-  PENUTUP_PENGINGAT_RAPOR_ASAS,
   SYARAT_PENGAMBILAN_RAPOR_ASAS,
 } from '@/lib/pengingat-rapor'
 import { gunakanJadwalBannerWib } from '@/lib/jadwal-banner-wib-client'
@@ -31,17 +27,6 @@ export function PengingatRaporWali() {
           </li>
         ))}
       </ol>
-      <p className="mt-4 font-medium">{JUDUL_BAGIAN_TUNGGAKAN_RAPOR_ASAS}</p>
-      <ol className="mt-2 list-none space-y-2 font-medium">
-        {DAFTAR_TUNGGAKAN_RAPOR_KEPSEK.map((item, indeks) => (
-          <li key={item} className="flex gap-2">
-            <span className="w-5 shrink-0 tabular-nums">{indeks + 1}.</span>
-            <span className="min-w-0 flex-1">{item}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-3 font-medium">{KALIMAT_PENGAMBILAN_RAPOR_KEPSEK}</p>
-      <p className="mt-4 font-medium">{PENUTUP_PENGINGAT_RAPOR_ASAS}</p>
     </section>
   )
 }
