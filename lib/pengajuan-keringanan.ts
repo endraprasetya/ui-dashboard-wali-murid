@@ -3,11 +3,16 @@ import 'server-only'
 import { unstable_noStore as noStore } from 'next/cache'
 import {
   JENIS_KEGIATAN_PENGAJUAN,
-  STATUS_PENGAJUAN_KERINGANAN,
+  normalisasiStatusPengajuan,
+  angkaNominalCicilanPascaAsas,
+  angkaTunggakanAktif,
+  labelNominalCicilanPascaAsas,
   rupiahKeringanan,
+  validasiFormAjukanKegiatan,
   type PengajuanKeringanan,
   type StatusPengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
+import { normalisasiNoWa, validasiNoWa } from '@/lib/pengaduan-wali-shared'
 import { unitLogin } from '@/lib/unit-isolasi'
 import { getSupabase } from '@/lib/supabase'
 
@@ -15,7 +20,7 @@ export type { PengajuanKeringanan, StatusPengajuanKeringanan } from '@/lib/penga
 
 const TABEL = 'tabel_pengajuan_keringanan'
 const KOLOM_BACA =
-  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_kepsek,catatan_keputusan,tanggal_persetujuan,diputuskan_pada,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada'
+  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_kepsek,catatan_keputusan,tanggal_persetujuan,diputuskan_pada,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada,nama_wali_murid,no_wa_aktif,alasan_belum_lunas,nominal_cicilan_pasca_asas,nominal_cicilan_angka,rencana_penyelesaian'
 
 const KOLOM_BALIK_INSERT =
   'id,unit,nis,nama_siswa,kelas,nominal_tunggakan,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,status_persetujuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,dibuat_pada'
@@ -45,11 +50,6 @@ export function nisUntukKeringanan(nis?: string, idSiswa?: string) {
   return String(nis || idSiswa || '').trim()
 }
 
-function statusSah(nilai: unknown): nilai is StatusPengajuanKeringanan {
-  const teks = String(nilai || '').trim()
-  return (STATUS_PENGAJUAN_KERINGANAN as readonly string[]).includes(teks)
-}
-
 function mekanismeDariTeks(nilai: string, nominalAngsuran = 0) {
   const teks = nilai.toLowerCase()
   if (nominalAngsuran > 0 || /angsur/.test(teks)) return 'Mengangsur tiap bulan'
@@ -58,8 +58,7 @@ function mekanismeDariTeks(nilai: string, nominalAngsuran = 0) {
 }
 
 function petakan(row: Record<string, unknown>): PengajuanKeringanan | null {
-  const statusMentah = String(row.status_persetujuan || 'Pending').trim() || 'Pending'
-  const status = statusSah(statusMentah) ? statusMentah : 'Pending'
+  const status = normalisasiStatusPengajuan(row.status_persetujuan) || 'menunggu_persetujuan'
   const nis = String(row.nis || '').trim()
   if (!nis) return null
   const nominalAngsuran = Number(row.nominal_angsuran) || 0
@@ -77,6 +76,12 @@ function petakan(row: Record<string, unknown>): PengajuanKeringanan | null {
     jenisKegiatan: String(row.jenis_kegiatan || jenisDariAlasan || ''),
     mekanismePelunasan: mekanismeDariTeks(String(row.mekanisme_pelunasan || row.kesanggupan_bayar || alasanPengajuan || ''), nominalAngsuran),
     nominalAngsuran,
+    namaWaliMurid: String(row.nama_wali_murid || ''),
+    noWaAktif: String(row.no_wa_aktif || ''),
+    alasanBelumLunas: String(row.alasan_belum_lunas || alasanPengajuan || ''),
+    nominalCicilanPascaAsas: String(row.nominal_cicilan_pasca_asas || ''),
+    nominalCicilanAngka: Number(row.nominal_cicilan_angka) || 0,
+    rencanaPenyelesaian: String(row.rencana_penyelesaian || ''),
     nomorSurat: String(row.nomor_surat || ''),
     tanggalRencanaLunas: String(row.tanggal_rencana_lunas || ''),
     statusPersetujuan: status,
@@ -146,24 +151,42 @@ export async function ajukanKeringanan(input: {
   unit: string
   nominalTunggakan: number
   jenisKegiatan: string
-  mekanismePelunasan: string
-  nominalAngsuran?: number
-  tanggalRencanaLunas: string
-  alasanPengajuan: string
+  namaWaliMurid: string
+  noWaAktif: string
+  alasanBelumLunas: string
+  pilihanCicilan: string
+  nominalCicilanLainnya?: string
+  rencanaPenyelesaian: string
 }) {
   const nis = nisUntukKeringanan(input.nis)
   const namaSiswa = String(input.namaSiswa || '').trim()
   const unit = unitKeringanan(input.unit)
   const kelas = String(input.kelas || '').trim()
-  const tanggalRencanaLunas = isoDariTanggalJakarta(input.tanggalRencanaLunas)
-  const rencana = new Date(tanggalRencanaLunas)
-  const nominalTunggakan = Math.round(Number(input.nominalTunggakan))
+  const nominalTunggakan = angkaTunggakanAktif(input.nominalTunggakan)
   const jenisKegiatan = String(input.jenisKegiatan || '').trim()
-  const mekanismeMentah = String(input.mekanismePelunasan || '').trim()
-  const alasan = String(input.alasanPengajuan || '').trim()
-  const nominalAngsuran = Math.round(Number(input.nominalAngsuran) || 0)
-  const mengangsur = /angsur/i.test(mekanismeMentah)
-  const mekanismePelunasan = mengangsur ? 'Mengangsur tiap bulan' : 'Cash / Tunai'
+  const namaWaliMurid = String(input.namaWaliMurid || '').trim()
+  const galatForm = validasiFormAjukanKegiatan({
+    jenisKegiatan,
+    namaWaliMurid,
+    noWaAktif: input.noWaAktif,
+    alasanBelumLunas: input.alasanBelumLunas,
+    pilihanCicilan: input.pilihanCicilan,
+    nominalCicilanLainnya: input.nominalCicilanLainnya || '',
+    rencanaPenyelesaian: input.rencanaPenyelesaian,
+  })
+  if (galatForm) throw new Error(galatForm)
+  const galatWa = validasiNoWa(input.noWaAktif)
+  if (galatWa) throw new Error(galatWa)
+  const noWaAktif = normalisasiNoWa(input.noWaAktif)
+  const alasanBelumLunas = String(input.alasanBelumLunas || '').trim()
+  const rencanaPenyelesaian = String(input.rencanaPenyelesaian || '').trim()
+  const labelCicilan = labelNominalCicilanPascaAsas(input.pilihanCicilan, input.nominalCicilanLainnya)
+  const angkaCicilan = angkaNominalCicilanPascaAsas(input.pilihanCicilan, input.nominalCicilanLainnya)
+  if (angkaCicilan === null) throw new Error('Pilihan nominal cicilan pasca ASAS tidak valid.')
+  const nominalCicilanAngka = Math.round(angkaCicilan)
+  const tanggalRencanaLunas = isoDariTanggalJakarta(rencanaPenyelesaian) || isoDariTanggalJakarta(rencanaPenyelesaian.slice(0, 10))
+  const rencana = tanggalRencanaLunas ? new Date(tanggalRencanaLunas) : new Date(Date.now() + 7 * 86400000)
+  const alasan = alasanBelumLunas
 
   if (!nis || nis.length < 3) throw new Error('NIS siswa belum terbaca. Lengkapi data siswa terlebih dahulu.')
   if (!namaSiswa) throw new Error('Nama siswa belum terbaca.')
@@ -172,31 +195,16 @@ export async function ajukanKeringanan(input: {
   if (!(JENIS_KEGIATAN_PENGAJUAN as readonly string[]).includes(jenisKegiatan)) {
     throw new Error('Jenis kegiatan / keperluan wajib dipilih.')
   }
-  if (!alasan) throw new Error('Alasan pengajuan rekomendasi wajib diisi.')
-  if (!/cash|tunai|angsur/i.test(mekanismeMentah.replace(/\s/g, ' '))) {
-    throw new Error('Mekanisme pelunasan wajib dipilih.')
-  }
-  if (mengangsur && !(nominalAngsuran > 0)) throw new Error('Nominal angsuran wajib diisi.')
-  if (mengangsur && nominalAngsuran > nominalTunggakan) {
-    throw new Error('Nominal angsuran tidak boleh melebihi total tunggakan.')
-  }
-  if (!tanggalRencanaLunas || Number.isNaN(rencana.getTime())) {
-    throw new Error('Tanggal rencana pelunasan tidak valid.')
-  }
 
   const sudah = await muatPengajuanUntukNis([nis])
   const kunciJenis = jenisKegiatan.trim().toLowerCase()
   const duplikat = sudah.find((item) => {
     const sama = String(item.jenisKegiatan || '').trim().toLowerCase() === kunciJenis
-    return sama && item.statusPersetujuan !== 'Ditolak'
+    return sama && item.statusPersetujuan !== 'ditolak'
   })
   if (duplikat) {
     throw new Error(`Pengajuan untuk ${jenisKegiatan} sudah pernah diajukan.`)
   }
-
-  const keteranganMekanisme = mengangsur
-    ? `Mengangsur tiap bulan sebesar ${rupiahKeringanan(nominalAngsuran)}`
-    : 'Cash / Tunai'
 
   const barisLengkap = {
     unit,
@@ -205,12 +213,18 @@ export async function ajukanKeringanan(input: {
     kelas,
     nominal_tunggakan: nominalTunggakan,
     jenis_kegiatan: jenisKegiatan,
-    mekanisme_pelunasan: keteranganMekanisme,
-    nominal_angsuran: mengangsur ? nominalAngsuran : 0,
-    kesanggupan_bayar: mengangsur ? String(nominalAngsuran) : String(nominalTunggakan),
+    mekanisme_pelunasan: labelCicilan,
+    nominal_angsuran: nominalCicilanAngka,
+    kesanggupan_bayar: String(nominalCicilanAngka),
     tanggal_rencana_lunas: rencana.toISOString(),
     alasan_pengajuan: alasan.slice(0, 2000),
-    status_persetujuan: 'Pending' as const,
+    nama_wali_murid: namaWaliMurid.slice(0, 200),
+    no_wa_aktif: noWaAktif.slice(0, 20),
+    alasan_belum_lunas: alasanBelumLunas.slice(0, 2000),
+    nominal_cicilan_pasca_asas: labelCicilan,
+    nominal_cicilan_angka: nominalCicilanAngka,
+    rencana_penyelesaian: rencanaPenyelesaian.slice(0, 500),
+    status_persetujuan: 'menunggu_persetujuan' as const,
   }
   const barisInti = {
     unit,
@@ -218,10 +232,11 @@ export async function ajukanKeringanan(input: {
     nama_siswa: namaSiswa,
     kelas,
     nominal_tunggakan: nominalTunggakan,
-    kesanggupan_bayar: mengangsur ? String(nominalAngsuran) : String(nominalTunggakan),
+    kesanggupan_bayar: String(nominalCicilanAngka),
     tanggal_rencana_lunas: rencana.toISOString(),
-    alasan_pengajuan: `[${jenisKegiatan}] ${keteranganMekanisme}. ${alasan}`.slice(0, 2000),
-    status_persetujuan: 'Pending' as const,
+    alasan_pengajuan: `[${jenisKegiatan}] ${labelCicilan}. ${alasan}`.slice(0, 2000),
+    jenis_kegiatan: jenisKegiatan,
+    status_persetujuan: 'menunggu_persetujuan' as const,
   }
 
   const supabase = getSupabase()
@@ -241,8 +256,8 @@ export async function ajukanKeringanan(input: {
     return {
       ...hasil,
       jenisKegiatan: hasil.jenisKegiatan || jenisKegiatan,
-      mekanismePelunasan: hasil.mekanismePelunasan || mekanismePelunasan,
-      nominalAngsuran: hasil.nominalAngsuran || (mengangsur ? nominalAngsuran : 0),
+      mekanismePelunasan: hasil.mekanismePelunasan || labelCicilan,
+      nominalAngsuran: hasil.nominalAngsuran || nominalCicilanAngka,
     }
   }
   return {
@@ -252,14 +267,20 @@ export async function ajukanKeringanan(input: {
     kelas,
     unit,
     nominalTunggakan,
-    kesanggupanBayar: mengangsur ? String(nominalAngsuran) : String(nominalTunggakan),
+    kesanggupanBayar: String(nominalCicilanAngka),
     alasanPengajuan: alasan,
     jenisKegiatan,
-    mekanismePelunasan,
-    nominalAngsuran: mengangsur ? nominalAngsuran : 0,
+    mekanismePelunasan: labelCicilan,
+    nominalAngsuran: nominalCicilanAngka,
     nomorSurat: '-',
     tanggalRencanaLunas: rencana.toISOString(),
-    statusPersetujuan: 'Pending',
+    statusPersetujuan: 'menunggu_persetujuan',
+    namaWaliMurid,
+    noWaAktif,
+    alasanBelumLunas,
+    nominalCicilanPascaAsas: labelCicilan,
+    nominalCicilanAngka: nominalCicilanAngka,
+    rencanaPenyelesaian,
     nomorSuratRekomendasi: '',
     catatanKeputusan: '',
     suratResmiIsi: '',
@@ -285,7 +306,9 @@ export async function simpanSuratResmiKeringanan(
   const baris = ada as Record<string, unknown> | null
   if (!baris) throw new Error('Pengajuan tidak ditemukan.')
   if (!nisSama(String(baris.nis || ''), nisSimpan)) throw new Error('Pengajuan tidak dikenali.')
-  if (baris.status_persetujuan !== 'Disetujui') {
+  const statusDisetujui =
+    normalisasiStatusPengajuan(baris.status_persetujuan) === 'disetujui'
+  if (!statusDisetujui) {
     throw new Error('Surat resmi hanya dapat dilengkapi setelah pengajuan disetujui Kepala Sekolah.')
   }
   if (String(baris.surat_resmi_dikirim_pada || '').trim()) {
@@ -302,7 +325,7 @@ export async function simpanSuratResmiKeringanan(
       surat_resmi_dikirim_pada: new Date().toISOString(),
     })
     .eq('id', id)
-    .eq('status_persetujuan', 'Disetujui')
+    .in('status_persetujuan', ['disetujui', 'Disetujui'])
     .select(KOLOM_SURAT)
     .single()
 

@@ -37,11 +37,17 @@ export function BannerKeringananWali({
   bolehAjukan = false,
   tunggakan = 0,
   daftarPengajuan = [],
+  namaSiswa,
+  namaWaliAwal = '',
+  noWaAwal = '',
 }: {
   pengajuan: PengajuanKeringanan | null
   bolehAjukan?: boolean
   tunggakan?: number
   daftarPengajuan?: PengajuanKeringanan[]
+  namaSiswa: string
+  namaWaliAwal?: string
+  noWaAwal?: string
 }) {
   const router = useRouter()
   const [surat, setSurat] = useState(false)
@@ -51,7 +57,7 @@ export function BannerKeringananWali({
 
   const ringkas = pengajuan ? ringkasanStatusKeringanan(pengajuan) : null
   const judul = judulPengajuanKegiatan(pengajuan?.jenisKegiatan)
-  const disetujui = pengajuan?.statusPersetujuan === 'Disetujui'
+  const disetujui = pengajuan?.statusPersetujuan === 'disetujui'
   const tone = ringkas?.tone ?? 'sky'
 
   return (
@@ -109,6 +115,9 @@ export function BannerKeringananWali({
         buka={modal}
         tunggakan={tunggakan}
         daftarPengajuan={daftarPengajuan}
+        namaSiswa={namaSiswa}
+        namaWaliAwal={namaWaliAwal}
+        noWaAwal={noWaAwal}
         onTutup={() => setModal(false)}
         onSukses={() => {
           setModal(false)

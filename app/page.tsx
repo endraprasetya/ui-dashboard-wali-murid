@@ -14,6 +14,7 @@ import { UjianQiroahRiwayat } from '@/components/dashboard/ujian-qiroah-riwayat'
 import { ambilKeuanganAmpss } from '@/lib/ampss'
 import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
 import { muatMateriHafalanAsas } from '@/lib/materi-hafalan-asas'
+import { namaWaliDariDataDiri, noWaDariDataDiri } from '@/lib/pengaduan-wali'
 import { bolehTampilTombolAjukanKegiatan } from '@/lib/pengajuan-keringanan-tampilan'
 import { muatPortal } from '@/lib/muat-portal'
 import { dalamLimaHariSejakUjian } from '@/lib/ujian-rentang'
@@ -55,6 +56,9 @@ export default async function DashboardPage() {
         bolehAjukan={bolehAjukan}
         tunggakan={keuangan.ringkas.belumTerbayar}
         daftarPengajuan={daftarKeringanan}
+        namaSiswa={dashboard.student.name}
+        namaWaliAwal={namaWaliDariDataDiri(diri.data)}
+        noWaAwal={noWaDariDataDiri(diri.data)}
       />
       <InformasiKeuanganBeranda
         error={keuangan.error}

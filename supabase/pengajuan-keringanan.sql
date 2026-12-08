@@ -66,4 +66,6 @@ create policy "anon all pengajuan keringanan" on public.tabel_pengajuan_keringan
 
 grant select, insert, update, delete on public.tabel_pengajuan_keringanan to anon, authenticated;
 
+-- Migrasi form wali + status baru: lihat supabase/migrations/20261208_pengajuan_kegiatan_form_wali.sql
+
 notify pgrst, 'reload schema';

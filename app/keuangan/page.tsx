@@ -7,6 +7,8 @@ import { NoticeStatusKeringanan } from '@/components/dashboard/notice-status-ker
 import { ambilKeuanganAmpss } from '@/lib/ampss'
 import type { TagihanAmpss } from '@/lib/ampss-parse'
 import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
+import { getDataDiriSiswa } from '@/lib/data-diri'
+import { namaWaliDariDataDiri, noWaDariDataDiri } from '@/lib/pengaduan-wali'
 import { muatPortal } from '@/lib/muat-portal'
 
 export const dynamic = 'force-dynamic'
@@ -56,6 +58,7 @@ export default async function KeuanganPage() {
   const daftarKeringanan = await muatPengajuanUntukNis([dashboard.student.nis, dashboard.student.idSiswa])
   const pengajuanKeringanan =
     pengajuanTerbaru(daftarKeringanan, dashboard.student.nis, dashboard.student.idSiswa) ?? null
+  const diri = await getDataDiriSiswa(dashboard.student.idSiswa)
 
   return (
     <PortalKerangka nama={dashboard.student.name} inisial={dashboard.student.initials} unit={dashboard.student.unit} aktif="/keuangan" notifikasi={notifikasi}>
@@ -97,6 +100,9 @@ export default async function KeuanganPage() {
               yatim={keuangan.yatim}
               pengajuan={pengajuanKeringanan}
               daftar={daftarKeringanan}
+              namaSiswa={dashboard.student.name}
+              namaWaliAwal={namaWaliDariDataDiri(diri.data)}
+              noWaAwal={noWaDariDataDiri(diri.data)}
             />
 
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

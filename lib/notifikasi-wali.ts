@@ -2,6 +2,8 @@ import 'server-only'
 
 import { todayIso } from '@/lib/format'
 import { kueriDenganUnit, muatSiswaUnit } from '@/lib/isolasi-kueri'
+import { muatPengajuanUntukNis } from '@/lib/pengajuan-keringanan'
+import { judulPengajuanKegiatan } from '@/lib/pengajuan-keringanan-tampilan'
 import { getSupabase } from '@/lib/supabase'
 import type { ButirNotifikasi } from '@/lib/notifikasi-tipe'
 import { adaIsiTugas, sudahDikonfirmasi } from '@/lib/tugas-status'
@@ -105,8 +107,28 @@ export async function getNotifikasiWali(idSiswa: string): Promise<{ item: ButirN
       href: '/tahfidz#tugas-tahfidz',
     }))
 
+  const notifKeringanan: ButirNotifikasi[] = []
+  try {
+    const daftar = await muatPengajuanUntukNis([siswa.nis, idSiswa])
+    const batas = Date.now() - 45 * 24 * 60 * 60 * 1000
+    for (const item of daftar) {
+      if (item.statusPersetujuan !== 'disetujui') continue
+      const saat = Date.parse(item.diputuskanPada || item.diperbaruiPada || item.dibuatPada)
+      if (!Number.isFinite(saat) || saat < batas) continue
+      notifKeringanan.push({
+        id: `keringanan:${item.id}`,
+        judul: 'Pengajuan kegiatan: Telah disetujui',
+        detail: judulPengajuanKegiatan(item.jenisKegiatan),
+        href: '/keuangan#keringanan',
+      })
+      break
+    }
+  } catch {
+    // abaikan jika tabel/kolom belum dimigrasi
+  }
+
   return {
-    item: [...tugasQiroah, ...tugasTahfidz, ...pengumumanAktif()],
+    item: [...notifKeringanan, ...tugasQiroah, ...tugasTahfidz, ...pengumumanAktif()],
     error: qiroah.error || tahfidz.error ? 'Notifikasi tugas belum lengkap.' : null,
   }
 }

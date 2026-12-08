@@ -1,4 +1,4 @@
-export const STATUS_PENGAJUAN_KERINGANAN = ['Pending', 'Disetujui', 'Ditolak'] as const
+export const STATUS_PENGAJUAN_KERINGANAN = ['menunggu_persetujuan', 'disetujui', 'ditolak'] as const
 export type StatusPengajuanKeringanan = (typeof STATUS_PENGAJUAN_KERINGANAN)[number]
 
 export type PengajuanKeringanan = {
@@ -15,6 +15,12 @@ export type PengajuanKeringanan = {
   nominalAngsuran: number
   nomorSurat: string
   tanggalRencanaLunas: string
+  namaWaliMurid: string
+  noWaAktif: string
+  alasanBelumLunas: string
+  nominalCicilanPascaAsas: string
+  nominalCicilanAngka: number
+  rencanaPenyelesaian: string
   statusPersetujuan: StatusPengajuanKeringanan
   nomorSuratRekomendasi: string
   catatanKeputusan: string
@@ -23,6 +29,146 @@ export type PengajuanKeringanan = {
   diputuskanPada: string
   suratResmiIsi: string
   suratResmiDikirimPada: string
+}
+
+export function normalisasiStatusPengajuan(nilai: unknown): StatusPengajuanKeringanan | null {
+  const teks = String(nilai || '').trim().toLowerCase()
+  if (teks === 'pending' || teks === 'menunggu_persetujuan') return 'menunggu_persetujuan'
+  if (teks === 'disetujui') return 'disetujui'
+  if (teks === 'ditolak') return 'ditolak'
+  return null
+}
+
+export function labelStatusPengajuanKeringanan(status: StatusPengajuanKeringanan) {
+  if (status === 'menunggu_persetujuan') return 'Menunggu persetujuan kepala sekolah'
+  if (status === 'disetujui') return 'Telah disetujui'
+  return 'Pengajuan ditolak'
+}
+
+export const OPSI_CICILAN_PASCA_ASAS = [
+  'Belum melakukan pembayaran.',
+  'Rp100.000.',
+  'Rp200.000.',
+  'Rp300.000.',
+  'Rp500.000.',
+  'Rp750.000.',
+  'Rp1.000.000.',
+] as const
+
+export const OPSI_CICILAN_NOMINAL_LAINNYA = 'Nominal lainnya:' as const
+
+export type OpsiCicilanPascaAsas = (typeof OPSI_CICILAN_PASCA_ASAS)[number] | typeof OPSI_CICILAN_NOMINAL_LAINNYA
+
+/** Peta eksplisit opsi C → angka bersih untuk kolom `numeric` di Supabase. */
+const ANGKA_CICILAN_DARI_OPSI: Record<(typeof OPSI_CICILAN_PASCA_ASAS)[number], number> = {
+  'Belum melakukan pembayaran.': 0,
+  'Rp100.000.': 100_000,
+  'Rp200.000.': 200_000,
+  'Rp300.000.': 300_000,
+  'Rp500.000.': 500_000,
+  'Rp750.000.': 750_000,
+  'Rp1.000.000.': 1_000_000,
+}
+
+/** Parse pilihan cicilan pasca ASAS ke angka (`0` = belum bayar). `null` jika tidak valid. */
+export function angkaNominalCicilanPascaAsas(pilihan: string, nominalLainnya?: string): number | null {
+  const mentah = String(pilihan || '').trim()
+  if (!mentah) return null
+  if (mentah === OPSI_CICILAN_NOMINAL_LAINNYA) {
+    const digit = String(nominalLainnya || '').replace(/\D/g, '')
+    if (!digit) return null
+    const angka = Number(digit)
+    return Number.isFinite(angka) && angka > 0 ? angka : null
+  }
+  if (mentah in ANGKA_CICILAN_DARI_OPSI) {
+    return ANGKA_CICILAN_DARI_OPSI[mentah as keyof typeof ANGKA_CICILAN_DARI_OPSI]
+  }
+  const angka = Number(mentah.replace(/\D/g, ''))
+  return Number.isFinite(angka) ? angka : null
+}
+
+export function labelNominalCicilanPascaAsas(pilihan: string, nominalLainnya?: string) {
+  const mentah = String(pilihan || '').trim()
+  if (!mentah) return ''
+  if (mentah === OPSI_CICILAN_NOMINAL_LAINNYA) {
+    const angka = angkaNominalCicilanPascaAsas(mentah, nominalLainnya)
+    return angka != null && angka > 0 ? `Nominal lainnya: ${rupiahKeringanan(angka)}` : ''
+  }
+  if (mentah in ANGKA_CICILAN_DARI_OPSI) return mentah
+  const angka = angkaNominalCicilanPascaAsas(mentah, nominalLainnya)
+  return angka != null ? rupiahKeringanan(angka) : mentah
+}
+
+export function rupiahKeringanan(nilai: number) {
+  const angka = Number(nilai)
+  if (!Number.isFinite(angka)) return 'Rp0'
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(angka)
+}
+
+/** Normalisasi tunggakan ke angka (sama dengan `Belum terbayar` / Total Tunggakan di UI). */
+export function angkaTunggakanAktif(...sumber: unknown[]): number {
+  for (const nilai of sumber) {
+    const angka = angkaTunggakanDariNilai(nilai)
+    if (angka > 0) return angka
+  }
+  return 0
+}
+
+function angkaTunggakanDariNilai(nilai: unknown): number {
+  if (nilai == null || nilai === '') return 0
+  if (typeof nilai === 'number' && Number.isFinite(nilai)) return Math.round(nilai)
+  if (typeof nilai === 'bigint') return Math.round(Number(nilai))
+  if (typeof nilai === 'string') {
+    const teks = nilai.trim()
+    if (!teks) return 0
+    const bersih = teks.replace(/[^\d,.-]/g, '')
+    if (!bersih) return 0
+    const normal = bersih.includes(',')
+      ? bersih.replace(/\./g, '').replace(',', '.')
+      : bersih.replace(/\./g, '')
+    const hasil = Number(normal)
+    return Number.isFinite(hasil) ? Math.round(hasil) : 0
+  }
+  return 0
+}
+
+export function judulPertanyaanCicilan(namaSiswa: string) {
+  const nama = String(namaSiswa || '').trim() || 'ananda'
+  return `Berapa nominal cicilan administrasi ${nama} yang telah Bapak/Ibu bayarkan setelah pelaksanaan ASAS sampai saat pengisian formulir ini?`
+}
+
+export function nominalDariPilihanCicilan(pilihan: string, nominalLainnya?: string) {
+  const label = labelNominalCicilanPascaAsas(pilihan, nominalLainnya)
+  const angka = angkaNominalCicilanPascaAsas(pilihan, nominalLainnya)
+  return { label, angka: angka ?? NaN }
+}
+
+export function validasiFormAjukanKegiatan(input: {
+  jenisKegiatan: string
+  namaWaliMurid: string
+  noWaAktif: string
+  alasanBelumLunas: string
+  pilihanCicilan: string
+  nominalCicilanLainnya: string
+  rencanaPenyelesaian: string
+}) {
+  if (!String(input.jenisKegiatan || '').trim()) return 'Jenis kegiatan / keperluan wajib dipilih.'
+  if (String(input.namaWaliMurid || '').trim().length < 3) return 'Nama wali murid wajib diisi.'
+  const wa = String(input.noWaAktif || '').replace(/\D/g, '')
+  if (wa.length < 8 || wa.length > 15) return 'Nomor WhatsApp aktif wajib diisi (8–15 digit).'
+  if (String(input.alasanBelumLunas || '').trim().length < 10) {
+    return 'Alasan belum dapat menyelesaikan administrasi wajib diisi.'
+  }
+  if (!String(input.pilihanCicilan || '').trim()) return 'Nominal cicilan pasca ASAS wajib dipilih.'
+  const cicilan = nominalDariPilihanCicilan(input.pilihanCicilan, input.nominalCicilanLainnya)
+  if (input.pilihanCicilan === OPSI_CICILAN_NOMINAL_LAINNYA && !(cicilan.angka > 0)) {
+    return 'Nominal lainnya wajib diisi.'
+  }
+  if (!cicilan.label) return 'Pilihan nominal cicilan tidak valid.'
+  if (!String(input.rencanaPenyelesaian || '').trim()) {
+    return 'Rencana penyelesaian sisa kewajiban administrasi wajib diisi.'
+  }
+  return null
 }
 
 export const JENIS_KEGIATAN_PENGAJUAN = [
@@ -57,7 +203,7 @@ export function bolehTampilTombolAjukanKegiatan(input: {
 }
 
 export function pengajuanKegiatanMasihAktif(status: StatusPengajuanKeringanan) {
-  return status === 'Pending' || status === 'Disetujui'
+  return status === 'menunggu_persetujuan' || status === 'disetujui'
 }
 
 /** Riwayat yang belum ditolak untuk jenis kegiatan sama — cegah pengajuan ganda. */
@@ -75,7 +221,7 @@ export function jenisKegiatanSudahDiajukan(daftar: PengajuanKeringanan[], jenis:
 export function labelOpsiJenisKegiatan(opsi: JenisKegiatanPengajuan, daftar: PengajuanKeringanan[]) {
   const ada = jenisKegiatanSudahDiajukan(daftar, opsi)
   if (!ada) return opsi
-  return `${opsi} — Sudah diajukan (${ada.statusPersetujuan})`
+  return `${opsi} — Sudah diajukan (${labelStatusPengajuanKeringanan(ada.statusPersetujuan)})`
 }
 
 export function judulPengajuanKegiatan(jenis?: string) {
@@ -105,9 +251,8 @@ export function tanggalLokalJakarta(offsetHari = 0) {
   return new Date(Date.UTC(tahun, bulan - 1, tanggal + offsetHari)).toISOString().slice(0, 10)
 }
 
-export function statusDisetujuiKegiatan(jenis?: string) {
-  const nama = String(jenis || '').trim() || 'kegiatan'
-  return `Pengajuan mengikuti ${nama} telah disetujui oleh Kepala Sekolah`
+export function statusDisetujuiKegiatan(_jenis?: string) {
+  return 'Telah disetujui'
 }
 
 export function keteranganPelunasanPengajuan(pengajuan: Pick<PengajuanKeringanan, 'nominalTunggakan' | 'nominalAngsuran' | 'mekanismePelunasan' | 'tanggalRencanaLunas'>) {
@@ -122,10 +267,6 @@ export function keteranganPelunasanPengajuan(pengajuan: Pick<PengajuanKeringanan
 
 export const KLAUSUL_SURAT_KERINGANAN_WAJIB =
   'Surat pernyataan ini dibuat dalam keadaan sadar dan tanpa paksaan dari pihak mana pun.'
-
-export function rupiahKeringanan(nilai: number) {
-  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(nilai)
-}
 
 export function formatTanggalKeringanan(iso?: string) {
   if (!iso) return ''
@@ -153,16 +294,16 @@ export type RingkasanStatusKeringanan = {
 export function ringkasanStatusKeringanan(pengajuan: PengajuanKeringanan): RingkasanStatusKeringanan {
   const judul = judulPengajuanKegiatan(pengajuan.jenisKegiatan)
 
-  if (pengajuan.statusPersetujuan === 'Pending') {
+  if (pengajuan.statusPersetujuan === 'menunggu_persetujuan') {
     return {
       tone: 'amber',
-      labelStatus: 'Menunggu persetujuan Kepala Sekolah',
+      labelStatus: 'Menunggu persetujuan kepala sekolah',
       judul,
       deskripsi: 'Pengajuan telah dikirim dan sedang menunggu persetujuan Kepala Sekolah.',
     }
   }
 
-  if (pengajuan.statusPersetujuan === 'Ditolak') {
+  if (pengajuan.statusPersetujuan === 'ditolak') {
     return {
       tone: 'rose',
       labelStatus: 'Pengajuan ditolak',

@@ -10,6 +10,8 @@ import {
   type PengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan'
 import { draftSuratResmiKeringanan } from '@/lib/surat-resmi-keringanan'
+import { angkaTunggakanAktif } from '@/lib/pengajuan-keringanan-tampilan'
+import { ambilKeuanganAmpss } from '@/lib/ampss'
 import { muatSiswaUnit } from '@/lib/isolasi-kueri'
 import { getSession } from '@/lib/session'
 import { isStudentId } from '@/lib/student-id'
@@ -31,11 +33,13 @@ export async function muatKeringananSiswaLogin(): Promise<{ pengajuan: Pengajuan
 
 export async function kirimPengajuanKeringanan(input: {
   jenisKegiatan: string
-  mekanismePelunasan: string
-  nominalAngsuran?: number
-  tanggalRencanaLunas: string
   nominalTunggakan: number
-  alasanPengajuan: string
+  namaWaliMurid: string
+  noWaAktif: string
+  alasanBelumLunas: string
+  pilihanCicilan: string
+  nominalCicilanLainnya?: string
+  rencanaPenyelesaian: string
 }): Promise<{ error: string | null; pengajuan: PengajuanKeringanan | null }> {
   const session = await getSession()
   if (!session || !isStudentId(session.idSiswa)) return { error: 'Sesi berakhir. Silakan masuk lagi.', pengajuan: null }
@@ -43,18 +47,35 @@ export async function kirimPengajuanKeringanan(input: {
   const siswa = await muatSiswaUnit(session.idSiswa)
   if (!siswa) return { error: 'Data siswa tidak dikenali.', pengajuan: null }
 
+  const keuangan = await ambilKeuanganAmpss(siswa.idSiswa, siswa.nis)
+  if (keuangan.yatim) {
+    return { error: 'Pengajuan tidak tersedia untuk ananda yatim (tagihan ditanggung yayasan).', pengajuan: null }
+  }
+  const nominalTunggakan = Math.max(
+    angkaTunggakanAktif(keuangan.ringkas.belumTerbayar),
+    angkaTunggakanAktif(input.nominalTunggakan),
+  )
+  if (!(nominalTunggakan > 0)) {
+    const pesan = keuangan.error
+      ? `${keuangan.error} Tunggakan tidak terbaca; muat ulang halaman Keuangan lalu coba lagi.`
+      : 'Pengajuan hanya untuk ananda yang masih memiliki tunggakan.'
+    return { error: pesan, pengajuan: null }
+  }
+
   try {
     const pengajuan = await ajukanKeringanan({
       nis: nisUntukKeringanan(siswa.nis, siswa.idSiswa),
       namaSiswa: siswa.nama,
       kelas: siswa.kelas,
       unit: siswa.unit,
-      nominalTunggakan: input.nominalTunggakan,
+      nominalTunggakan,
       jenisKegiatan: input.jenisKegiatan,
-      mekanismePelunasan: input.mekanismePelunasan,
-      nominalAngsuran: input.nominalAngsuran,
-      tanggalRencanaLunas: input.tanggalRencanaLunas,
-      alasanPengajuan: input.alasanPengajuan,
+      namaWaliMurid: input.namaWaliMurid,
+      noWaAktif: input.noWaAktif,
+      alasanBelumLunas: input.alasanBelumLunas,
+      pilihanCicilan: input.pilihanCicilan,
+      nominalCicilanLainnya: input.nominalCicilanLainnya,
+      rencanaPenyelesaian: input.rencanaPenyelesaian,
     })
     updateTag(`wali:${session.idSiswa}`)
     revalidatePath('/')
@@ -85,7 +106,7 @@ export async function kirimSuratResmiKeringanan(input: {
     if (!pengajuan || pengajuan.id !== input.idPengajuan) {
       return { error: 'Pengajuan tidak dikenali.' }
     }
-    if (pengajuan.statusPersetujuan !== 'Disetujui') {
+    if (pengajuan.statusPersetujuan !== 'disetujui') {
       return { error: 'Pengajuan belum disetujui Kepala Sekolah.' }
     }
     if (pengajuan.suratResmiDikirimPada) {
