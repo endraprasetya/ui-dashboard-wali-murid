@@ -226,28 +226,16 @@ export async function ajukanKeringanan(input: {
     rencana_penyelesaian: rencanaPenyelesaian.slice(0, 500),
     status_persetujuan: 'menunggu_persetujuan' as const,
   }
-  const barisInti = {
-    unit,
-    nis,
-    nama_siswa: namaSiswa,
-    kelas,
-    nominal_tunggakan: nominalTunggakan,
-    kesanggupan_bayar: String(nominalCicilanAngka),
-    tanggal_rencana_lunas: rencana.toISOString(),
-    alasan_pengajuan: `[${jenisKegiatan}] ${labelCicilan}. ${alasan}`.slice(0, 2000),
-    jenis_kegiatan: jenisKegiatan,
-    status_persetujuan: 'menunggu_persetujuan' as const,
-  }
 
   const supabase = getSupabase()
   const lengkap = await supabase.from(TABEL).insert([barisLengkap]).select('*').single()
-  let data = lengkap.data
-  let error = lengkap.error
-  if (error && /column|schema cache|null value|invalid input syntax|numeric/i.test(error.message)) {
-    const ulang = await supabase.from(TABEL).insert([barisInti]).select('*').single()
-    data = ulang.data
-    error = ulang.error
+  if (lengkap.error && /column|schema cache|could not find/i.test(lengkap.error.message || '')) {
+    throw new Error(
+      'Kolom form wali (nama_wali_murid, no_wa_aktif, alasan_belum_lunas, nominal_cicilan_pasca_asas, nominal_cicilan_angka, rencana_penyelesaian) belum ada. Jalankan supabase/migrations/20261208_pengajuan_kegiatan_form_wali.sql di SQL Editor Supabase, lalu ajukan lagi.',
+    )
   }
+  const data = lengkap.data
+  const error = lengkap.error
 
   if (error) throw new Error(error.message)
 
