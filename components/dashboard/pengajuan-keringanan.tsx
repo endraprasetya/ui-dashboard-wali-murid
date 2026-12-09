@@ -6,6 +6,7 @@ import { CheckCircle2, FileText, X } from 'lucide-react'
 import { kirimPengajuanKeringanan } from '@/lib/keringanan-actions'
 import { NoticeStatusKeringanan } from '@/components/dashboard/notice-status-keringanan'
 import { PratinjauSuratRekomendasi } from '@/components/dashboard/pratinjau-surat-keringanan'
+import { pengajuanPengambilanRaporAsas } from '@/lib/surat-pengambilan-rapor'
 import {
   formatTanggalKeringanan,
   bolehTampilTombolAjukanKegiatan,
@@ -320,7 +321,7 @@ export function TombolAjukanKeringanan({
   const [modal, setModal] = useState(false)
   const [galat, setGalat] = useState('')
   const [konfirmasiAwal, setKonfirmasiAwal] = useState(false)
-  const [pratinjau, setPratinjau] = useState(false)
+  const [pratinjau, setPratinjau] = useState<PengajuanKeringanan | null>(null)
   const [lokal, setLokal] = useState<PengajuanKeringanan[]>([])
 
   const riwayat = useMemo(() => {
@@ -333,6 +334,8 @@ export function TombolAjukanKeringanan({
     return [...unik.values()].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada))
   }, [daftar, lokal, pengajuan])
   const terkini = riwayat[0] ?? pengajuan
+  const suratPengambilan =
+    riwayat.find((item) => item.statusPersetujuan === 'disetujui' && pengajuanPengambilanRaporAsas(item.jenisKegiatan)) ?? null
   const status: StatusPengajuanKeringanan | null = terkini?.statusPersetujuan ?? null
   const bolehAjukan = bolehTampilTombolAjukanKegiatan({ belumTerbayar: tunggakan, yatim })
   const judulKartu = judulPengajuanKegiatan(terkini?.jenisKegiatan)
@@ -391,10 +394,19 @@ export function TombolAjukanKeringanan({
             {disetujui && terkini ? (
               <button
                 type="button"
-                onClick={() => setPratinjau(true)}
+                onClick={() => setPratinjau(terkini)}
                 className="mt-3 rounded-xl border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-50"
               >
                 Lihat Surat Rekomendasi
+              </button>
+            ) : null}
+            {suratPengambilan && suratPengambilan.id !== terkini?.id ? (
+              <button
+                type="button"
+                onClick={() => setPratinjau(suratPengambilan)}
+                className="mt-3 ml-2 rounded-xl border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-50"
+              >
+                Lihat Surat Rekomendasi Pengambilan Rapor
               </button>
             ) : null}
 
@@ -411,7 +423,7 @@ export function TombolAjukanKeringanan({
         />
       ) : null}
 
-      {pratinjau && terkini ? <PratinjauSuratRekomendasi pengajuan={terkini} onTutup={() => setPratinjau(false)} /> : null}
+      {pratinjau ? <PratinjauSuratRekomendasi pengajuan={pratinjau} onTutup={() => setPratinjau(null)} /> : null}
 
       <ModalAjukanKegiatan
         buka={modal}

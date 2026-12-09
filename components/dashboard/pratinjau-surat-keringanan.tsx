@@ -9,6 +9,12 @@ import {
   type PengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
 import { formatKesanggupanBayar } from '@/lib/surat-resmi-keringanan'
+import {
+  dataSuratPengambilanRapor,
+  JUDUL_SURAT_PENGAMBILAN_RAPOR,
+  KEPALA_SURAT_PENGAMBILAN_RAPOR,
+  pengajuanPengambilanRaporAsas,
+} from '@/lib/surat-pengambilan-rapor'
 
 const KEPALA_SEKOLAH = {
   nama: 'Sri Sunarko Utomo, S.Pd',
@@ -77,6 +83,79 @@ export function PratinjauSuratRekomendasi({
   onTutup: () => void
 }) {
   const tempat = tempatSurat(pengajuan.unit)
+  if (pengajuanPengambilanRaporAsas(pengajuan.jenisKegiatan)) {
+    const surat = dataSuratPengambilanRapor(pengajuan)
+    return (
+      <ModalSurat judul={JUDUL_SURAT_PENGAMBILAN_RAPOR} onTutup={onTutup}>
+        <div className="mb-3 flex justify-end print:hidden">
+          <button type="button" onClick={() => window.print()} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">
+            Cetak / Unduh PDF
+          </button>
+        </div>
+        <Kertas>
+          <h3 className="text-center text-[15px] font-bold uppercase underline">{JUDUL_SURAT_PENGAMBILAN_RAPOR}</h3>
+          <p className="mt-4">Assalamu&apos;alaikum Warahmatullahi Wabarakatuh.</p>
+          <p className="mt-3">Dengan hormat,</p>
+          <p className="mt-3 text-justify">
+            Menindaklanjuti permohonan rekomendasi pengambilan rapor yang diajukan oleh wali murid melalui Portal Wali Murid, setelah mempertimbangkan alasan dan komitmen penyelesaian administrasi yang disampaikan, Kepala Sekolah memberikan persetujuan khusus kepada:
+          </p>
+          <table className="my-3 ml-4">
+            <tbody>
+              <tr>
+                <td className="w-40 align-top">Nama Siswa</td>
+                <td className="w-3 align-top">:</td>
+                <td>{surat.namaSiswa}</td>
+              </tr>
+              <tr>
+                <td className="align-top">Kelas</td>
+                <td>:</td>
+                <td>{surat.kelas}</td>
+              </tr>
+              <tr>
+                <td className="align-top">NIS</td>
+                <td>:</td>
+                <td>{surat.nis}</td>
+              </tr>
+              <tr>
+                <td className="align-top">Nama Wali Murid</td>
+                <td>:</td>
+                <td>{surat.namaWali}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>Dengan rincian administrasi sebagai berikut:</p>
+          <ol className="my-3 ml-6 list-decimal space-y-1 pl-4">
+            <li>{surat.kalimatTunggakan}</li>
+            <li>Alasan belum melunasi: {surat.alasan}</li>
+            <li>Cicilan yang telah dibayarkan setelah ASAS: {surat.cicilan}</li>
+            <li>Target penyelesaian seluruh tunggakan: {surat.target}</li>
+          </ol>
+          <p className="text-justify">
+            Berdasarkan permohonan tersebut, sekolah memberikan rekomendasi pengambilan rapor Semester 1 Tahun Pelajaran {surat.tahunPelajaran} dengan ketentuan sebagai berikut:
+          </p>
+          <ol className="my-3 ml-5 list-decimal space-y-1 pl-4 text-justify">
+            <li>Wali murid berkomitmen untuk menyelesaikan seluruh sisa kewajiban administrasi sesuai target waktu yang telah disampaikan.</li>
+            <li>Pembayaran cicilan selanjutnya diharapkan dilakukan secara bertahap sesuai kemampuan dan komitmen wali murid.</li>
+            <li>Apabila sampai batas waktu yang telah ditentukan kewajiban administrasi belum diselesaikan, sekolah berhak melakukan evaluasi dan tindak lanjut sesuai ketentuan administrasi yang berlaku.</li>
+          </ol>
+          <p className="text-justify">
+            Demikian surat rekomendasi ini dibuat sebagai dasar pemberian izin pengambilan rapor. Atas perhatian, tanggung jawab, dan kerja sama Bapak/Ibu, kami mengucapkan jazaakumullahu khoiron.
+          </p>
+          <p className="mt-3">Wassalamu&apos;alaikum Warahmatullahi Wabarakatuh.</p>
+          <div className="mt-8 ml-auto w-56 text-center">
+            <p>Nogosari, {surat.tanggalSurat}</p>
+            <p>Kepala Sekolah,</p>
+            <div className="relative mx-auto h-24">
+              <img src="/surat/stempel.png" alt="" className="absolute bottom-0 left-2 h-16 w-auto mix-blend-multiply" />
+              <img src="/surat/tanda-tangan.png" alt="Tanda tangan Kepala Sekolah" className="absolute bottom-0 left-1/2 h-20 w-auto -translate-x-1/2 mix-blend-multiply" />
+            </div>
+            <p className="font-bold underline">{KEPALA_SURAT_PENGAMBILAN_RAPOR.nama}</p>
+            <p>NIY. {KEPALA_SURAT_PENGAMBILAN_RAPOR.niy}</p>
+          </div>
+        </Kertas>
+      </ModalSurat>
+    )
+  }
   return (
     <ModalSurat judul="Surat Rekomendasi Kepala Sekolah" onTutup={onTutup}>
       <Kertas>

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { CheckCircle2, FileText } from 'lucide-react'
 import { ModalAjukanKegiatan } from '@/components/dashboard/pengajuan-keringanan'
 import { PratinjauSuratRekomendasi } from '@/components/dashboard/pratinjau-surat-keringanan'
+import { pengajuanPengambilanRaporAsas } from '@/lib/surat-pengambilan-rapor'
 import {
   judulPengajuanKegiatan,
   kelasToneKeringanan,
@@ -50,7 +51,7 @@ export function BannerKeringananWali({
   noWaAwal?: string
 }) {
   const router = useRouter()
-  const [surat, setSurat] = useState(false)
+  const [surat, setSurat] = useState<PengajuanKeringanan | null>(null)
   const [modal, setModal] = useState(false)
   const [konfirmasi, setKonfirmasi] = useState(false)
   if (!pengajuan && !bolehAjukan) return null
@@ -59,6 +60,11 @@ export function BannerKeringananWali({
   const judul = judulPengajuanKegiatan(pengajuan?.jenisKegiatan)
   const disetujui = pengajuan?.statusPersetujuan === 'disetujui'
   const tone = ringkas?.tone ?? 'sky'
+  const suratPengambilan =
+    daftarPengajuan.find(
+      (item) => item.statusPersetujuan === 'disetujui' && pengajuanPengambilanRaporAsas(item.jenisKegiatan),
+    ) || (pengajuan && pengajuan.statusPersetujuan === 'disetujui' && pengajuanPengambilanRaporAsas(pengajuan.jenisKegiatan) ? pengajuan : null)
+  const suratPengambilanTerpisah = suratPengambilan && suratPengambilan.id !== pengajuan?.id
 
   return (
     <>
@@ -94,7 +100,7 @@ export function BannerKeringananWali({
             {disetujui && pengajuan ? (
               <button
                 type="button"
-                onClick={() => setSurat(true)}
+                onClick={() => setSurat(pengajuan)}
                 className="mt-3 inline-flex rounded-xl border border-emerald-700 bg-white px-3.5 py-2 text-[11px] font-bold text-emerald-950 hover:bg-emerald-50"
               >
                 Lihat Surat Rekomendasi
@@ -107,10 +113,19 @@ export function BannerKeringananWali({
                 Buka halaman Keuangan
               </Link>
             ) : null}
+            {suratPengambilanTerpisah && suratPengambilan ? (
+              <button
+                type="button"
+                onClick={() => setSurat(suratPengambilan)}
+                className="mt-3 ml-2 inline-flex rounded-xl border border-emerald-700 bg-white px-3.5 py-2 text-[11px] font-bold text-emerald-950 hover:bg-emerald-50"
+              >
+                Lihat Surat Rekomendasi Pengambilan Rapor
+              </button>
+            ) : null}
           </div>
         </div>
       </section>
-      {surat && pengajuan ? <PratinjauSuratRekomendasi pengajuan={pengajuan} onTutup={() => setSurat(false)} /> : null}
+      {surat ? <PratinjauSuratRekomendasi pengajuan={surat} onTutup={() => setSurat(null)} /> : null}
       <ModalAjukanKegiatan
         buka={modal}
         tunggakan={tunggakan}
