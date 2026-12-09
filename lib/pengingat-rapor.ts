@@ -10,7 +10,7 @@ export const PEMBUKA_PENGINGAT_RAPOR_ASAS =
 export const SYARAT_PENGAMBILAN_RAPOR_ASAS = [
   'Lunas SPP sd Desember 2026',
   'Lunas Biaya ASAS I sebesar Rp 50.000',
-  'Lunas Biaya Catering sd November 2026',
+  'Lunas Biaya Katering sd November 2026',
   'Lunas Biaya Ekstrakurikuler',
   'Pembayaran Daftar Ulang PSB minimal 60% (siswa kelas 1)',
   'Lunas Biaya PSB (siswa kelas 2 sampai 6)',

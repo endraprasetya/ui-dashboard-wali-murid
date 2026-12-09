@@ -88,7 +88,7 @@ export function BannerKeringananWali({
                 onClick={() => setModal(true)}
                 className="mt-3 inline-flex rounded-xl bg-sky-800 px-3.5 py-2 text-[11px] font-bold text-white hover:bg-sky-900"
               >
-                Ajukan mengikuti kegiatan
+                Ajukan
               </button>
             ) : null}
             {disetujui && pengajuan ? (

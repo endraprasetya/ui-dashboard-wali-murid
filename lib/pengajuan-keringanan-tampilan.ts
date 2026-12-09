@@ -226,7 +226,11 @@ export function labelOpsiJenisKegiatan(opsi: JenisKegiatanPengajuan, daftar: Pen
 
 export function judulPengajuanKegiatan(jenis?: string) {
   const nama = String(jenis || '').trim()
-  return nama ? `Pengajuan mengikuti kegiatan ${nama}` : 'Pengajuan mengikuti kegiatan'
+  if (!nama) return 'Permohonan Rekomendasi'
+  if (nama.toLowerCase() === 'pengambilan rapor asas') {
+    return 'Permohonan Rekomendasi Pengambilan Rapor'
+  }
+  return `Permohonan Rekomendasi ${nama}`
 }
 
 export function labelMekanismePelunasan(pengajuan: Pick<PengajuanKeringanan, 'mekanismePelunasan' | 'nominalAngsuran' | 'kesanggupanBayar'>) {

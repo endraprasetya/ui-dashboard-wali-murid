@@ -364,7 +364,7 @@ export function TombolAjukanKeringanan({
                 onClick={() => setModal(true)}
                 className="mt-3 w-full whitespace-normal rounded-xl bg-sky-800 px-4 py-2.5 text-center text-sm font-bold leading-snug text-white transition hover:bg-sky-900 sm:w-auto"
               >
-                Ajukan mengikuti kegiatan
+                Ajukan
               </button>
             ) : null}
 
