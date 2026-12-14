@@ -1,5 +1,6 @@
-import { unstable_cache } from 'next/cache'
+import { revalidateTag, unstable_cache } from 'next/cache'
 
+/** Cache server per siswa (bukan CDN/edge publik). */
 export async function cacheBagian<T>(
   idSiswa: string,
   bagian: string,
@@ -20,4 +21,9 @@ export async function cacheBagian<T>(
     if (error instanceof Error && error.message.includes('lewati-cache')) return muat()
     throw error
   }
+}
+
+export function invalidateCachePortalWali(idSiswa: string, bagian?: string) {
+  if (bagian) revalidateTag(`wali:${idSiswa}:${bagian}`)
+  revalidateTag(`wali:${idSiswa}`)
 }

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { redirect } from 'next/navigation'
 import { cacheBagian } from '@/lib/cache-portal'
+import { RIWAYAT_PER_HALAMAN, RIWAYAT_RINGKAS_BERANDA } from '@/lib/portal-egress'
 import { getDataDiriSiswa, type HasilDataDiri } from '@/lib/data-diri'
 import { getNotifikasiWali, type ButirNotifikasi } from '@/lib/notifikasi-wali'
 import { muatRekapanUjianSiswa } from '@/lib/rekapan-qiroah-wali'
@@ -34,7 +35,15 @@ export type BagianPortal =
 
 const sukses = (hasil: { error: string | null }) => hasil.error == null
 
-export async function muatPortal(bagian: BagianPortal = 'beranda'): Promise<{
+export type OpsiMuatPortal = {
+  /** Halaman riwayat (1-based) untuk tab tahfidz/qiroah. */
+  halRiwayat?: number
+}
+
+export async function muatPortal(
+  bagian: BagianPortal = 'beranda',
+  opsi?: OpsiMuatPortal,
+): Promise<{
   dashboard: DashboardData
   diri: HasilDataDiri
   gagal: string | null
@@ -82,10 +91,23 @@ export async function muatPortal(bagian: BagianPortal = 'beranda'): Promise<{
     dashboard.rekapanUjianError = rekapan.error
   }
 
+  const hal = Math.max(1, opsi?.halRiwayat ?? 1)
+  const offsetRiwayat = (hal - 1) * RIWAYAT_PER_HALAMAN
+
   if (bagian === 'beranda') {
     const [tahfidz, qiroah, jurnal, absensi, tertib, infoUjian, diri] = await Promise.all([
-      cacheBagian(id, 'tahfidz', () => getTahfidz(id, student.unit), sukses),
-      cacheBagian(id, 'qiroah', () => getQiroah(id, student.unit), sukses),
+      cacheBagian(
+        id,
+        'tahfidz-ringkas',
+        () => getTahfidz(id, student.unit, { limit: RIWAYAT_RINGKAS_BERANDA, hitungTotal: true }),
+        sukses,
+      ),
+      cacheBagian(
+        id,
+        'qiroah-ringkas',
+        () => getQiroah(id, student.unit, { limit: RIWAYAT_RINGKAS_BERANDA, hitungTotal: true }),
+        sukses,
+      ),
       getJurnal(student.kelas, student.unit),
       cacheBagian(id, 'absensi', () => getAbsensi(id), sukses),
       cacheBagian(id, 'tertib', () => getTertib(id, student.unit), sukses),
@@ -111,9 +133,21 @@ export async function muatPortal(bagian: BagianPortal = 'beranda'): Promise<{
   }
 
   let diri = diriKosong
-  if (bagian === 'tahfidz') dashboard.tahfidz = await cacheBagian(id, 'tahfidz', () => getTahfidz(id, student.unit), sukses)
+  if (bagian === 'tahfidz') {
+    dashboard.tahfidz = await cacheBagian(
+      id,
+      `tahfidz-h${hal}`,
+      () => getTahfidz(id, student.unit, { limit: RIWAYAT_PER_HALAMAN, offset: offsetRiwayat, hitungTotal: true }),
+      sukses,
+    )
+  }
   if (bagian === 'qiroah') {
-    dashboard.qiroah = await cacheBagian(id, 'qiroah', () => getQiroah(id, student.unit), sukses)
+    dashboard.qiroah = await cacheBagian(
+      id,
+      `qiroah-h${hal}`,
+      () => getQiroah(id, student.unit, { limit: RIWAYAT_PER_HALAMAN, offset: offsetRiwayat, hitungTotal: true }),
+      sukses,
+    )
     await lampirkanRekapanUjian()
   }
   if (bagian === 'tahfidz' || bagian === 'qiroah') {

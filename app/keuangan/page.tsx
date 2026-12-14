@@ -9,6 +9,7 @@ import type { TagihanAmpss } from '@/lib/ampss-parse'
 import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
 import { getDataDiriSiswa } from '@/lib/data-diri'
 import { namaWaliDariDataDiri, noWaDariDataDiri } from '@/lib/pengaduan-wali'
+import { RiwayatPembayaranAmpss } from '@/components/dashboard/riwayat-pembayaran-ampss'
 import { muatPortal } from '@/lib/muat-portal'
 
 export const dynamic = 'force-dynamic'
@@ -143,33 +144,7 @@ export default async function KeuanganPage() {
 
             <div className="mt-6 overflow-x-auto">
               <h2 className="text-sm font-bold text-foreground">Riwayat pembayaran</h2>
-              {keuangan.riwayat.length === 0 ? (
-                <p className="mt-2 text-sm text-muted-foreground">Belum ada pembayaran tercatat.</p>
-              ) : (
-                <table className="mt-2 w-full min-w-[520px] text-left text-sm">
-                  <thead>
-                    <tr className="text-xs text-muted-foreground">
-                      <th className="border-b px-2 py-2 font-semibold">Tanggal</th>
-                      <th className="border-b px-2 py-2 font-semibold">Keterangan</th>
-                      <th className="border-b px-2 py-2 text-right font-semibold">Jumlah</th>
-                      <th className="border-b px-2 py-2 font-semibold">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {keuangan.riwayat.map((baris, indeks) => (
-                      <tr key={`${baris.tanggal}-${baris.keterangan}-${indeks}`}>
-                        <td className="border-b px-2 py-2">{baris.tanggal || '-'}</td>
-                        <td className="border-b px-2 py-2">
-                          {baris.keterangan}
-                          {baris.tapel ? <span className="mt-0.5 block text-[11px] text-muted-foreground">Tapel {baris.tapel}</span> : null}
-                        </td>
-                        <td className="border-b px-2 py-2 text-right tabular-nums">{rupiah(baris.jumlah)}</td>
-                        <td className="border-b px-2 py-2 text-xs font-semibold text-primary">{baris.status}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+              <RiwayatPembayaranAmpss rows={keuangan.riwayat} />
             </div>
           </>
         )}

@@ -1,3 +1,4 @@
+import { KEPALA_SURAT_RESMI } from '@/lib/kepala-sekolah'
 import { rupiahKeringanan, type PengajuanKeringanan } from '@/lib/pengajuan-keringanan-tampilan'
 
 export function pengajuanPengambilanRaporAsas(jenis?: string | null) {
@@ -6,10 +7,7 @@ export function pengajuanPengambilanRaporAsas(jenis?: string | null) {
 
 export const JUDUL_SURAT_PENGAMBILAN_RAPOR = 'SURAT REKOMENDASI PENGAMBILAN RAPOR'
 export const TAHUN_PELAJARAN_BAWAAN = '2026/2027'
-export const KEPALA_SURAT_PENGAMBILAN_RAPOR = {
-  nama: 'Sri Sunarko Utomo, S.Pd.',
-  niy: '197805202013 0208',
-}
+export const KEPALA_SURAT_PENGAMBILAN_RAPOR = KEPALA_SURAT_RESMI
 
 export type DataSuratPengambilanRapor = {
   namaSiswa: string

@@ -18,14 +18,44 @@ import { getAbsensiJurnalSiswa } from '@/lib/absensi-jurnal-wali'
 import { kueriDenganUnit, muatSiswaUnit, rosterJurnalUnit } from '@/lib/isolasi-kueri'
 import { saringJurnalUnit } from '@/lib/jurnal-isolasi'
 import { filterOrKelasJurnal, normalKelasJurnal, variasiKelasJurnal } from '@/lib/kelas-jurnal'
+import { JURNAL_MAX_BARIS, RIWAYAT_PER_HALAMAN, RIWAYAT_RINGKAS_BERANDA } from '@/lib/portal-egress'
 import { getSupabase } from '@/lib/supabase'
 import { muatRekapanUjianSiswa } from '@/lib/rekapan-qiroah-wali'
 import { catatanPenguji, type RekapanRingkas } from '@/lib/ujian-relasi'
 import { kolomUnitTidakAda, unitLogin, unitSama } from '@/lib/unit-isolasi'
 
+async function hitungBarisSiswa(
+  tabel: 'setoran_tahfidz' | 'setoran_qiroah',
+  kolomId: 'id_setoran' | 'id_qiroah',
+  idSiswa: string,
+  unitAktif: string,
+) {
+  const supabase = getSupabase()
+  if (unitAktif) {
+    const ketat = await supabase
+      .from(tabel)
+      .select(kolomId, { count: 'exact', head: true })
+      .eq('id_siswa', idSiswa)
+      .eq('unit', unitAktif)
+    if (!ketat.error) return ketat.count ?? 0
+    if (!kolomUnitTidakAda(ketat.error)) return 0
+  }
+  const longgar = await supabase.from(tabel).select(kolomId, { count: 'exact', head: true }).eq('id_siswa', idSiswa)
+  return longgar.count ?? 0
+}
+
 export type QueryResult<T> = {
   data: T
   error: string | null
+}
+
+export type OpsiRiwayatSiswa = {
+  /** Baris per halaman (default 30). */
+  limit?: number
+  /** Offset 0-based (default 0). */
+  offset?: number
+  /** Ambil total dari count Supabase, bukan panjang array. */
+  hitungTotal?: boolean
 }
 
 export type StudentProfile = {
@@ -441,7 +471,11 @@ export async function getStudent(idSiswa: string): Promise<QueryResult<StudentPr
   return { data: data ? toStudent(data) : null, error: null }
 }
 
-export async function getTahfidz(idSiswa: string, unit = ''): Promise<QueryResult<TahfidzData>> {
+export async function getTahfidz(
+  idSiswa: string,
+  unit = '',
+  opsi: OpsiRiwayatSiswa = {},
+): Promise<QueryResult<TahfidzData>> {
   assertStudentId(idSiswa)
   const siswa = await muatSiswaUnit(idSiswa)
   const unitAktif = unitLogin(unit) || siswa?.unit || ''
@@ -449,9 +483,17 @@ export async function getTahfidz(idSiswa: string, unit = ''): Promise<QueryResul
     return { data: emptyTahfidz, error: siswa ? 'Data tahfidz di luar unit ananda.' : 'Data siswa belum bisa dimuat.' }
   }
 
+  const limit = Math.min(Math.max(opsi.limit ?? RIWAYAT_PER_HALAMAN, 1), 50)
+  const offset = Math.max(opsi.offset ?? 0, 0)
   const kolom =
     'id_setoran, tanggal, id_siswa, hafalan_baru, murojaah, keterangan_pesan_hafalan, keterangan, tugas_rumah, nama_ustadz, surah, ayat_mulai, ayat_selesai, status, tipe_tugas, konfirmasi_ortu, surah_ziyadah, ayat_ziyadah, surah_murojaah, ayat_murojaah, surah_tugas, ayat_mulai_tugas, ayat_selesai_tugas'
   const supabase = getSupabase()
+
+  let total = 0
+  if (opsi.hitungTotal) {
+    total = await hitungBarisSiswa('setoran_tahfidz', 'id_setoran', idSiswa, unitAktif)
+  }
+
   const { rows, error } = await kueriDenganUnit(
     unitAktif,
     () =>
@@ -461,14 +503,14 @@ export async function getTahfidz(idSiswa: string, unit = ''): Promise<QueryResul
         .eq('id_siswa', idSiswa)
         .eq('unit', unitAktif)
         .order('tanggal', { ascending: false })
-        .limit(200),
+        .range(offset, offset + limit - 1),
     () =>
       supabase
         .from('setoran_tahfidz')
         .select(kolom)
         .eq('id_siswa', idSiswa)
         .order('tanggal', { ascending: false })
-        .limit(200),
+        .range(offset, offset + limit - 1),
     { idSiswa },
   )
 
@@ -479,11 +521,12 @@ export async function getTahfidz(idSiswa: string, unit = ''): Promise<QueryResul
 
   const history = sortedRows(rows).map(toTahfidz)
   const lancar = history.filter((entry) => /(lancar|selesai)/i.test(entry.status)).length
+  if (!opsi.hitungTotal) total = history.length
 
   return {
     data: {
       latest: history[0] ?? null,
-      total: history.length,
+      total,
       lancar,
       history,
     },
@@ -491,7 +534,11 @@ export async function getTahfidz(idSiswa: string, unit = ''): Promise<QueryResul
   }
 }
 
-export async function getQiroah(idSiswa: string, unit = ''): Promise<QueryResult<QiroahData>> {
+export async function getQiroah(
+  idSiswa: string,
+  unit = '',
+  opsi: OpsiRiwayatSiswa = {},
+): Promise<QueryResult<QiroahData>> {
   assertStudentId(idSiswa)
   const siswa = await muatSiswaUnit(idSiswa)
   const unitAktif = unitLogin(unit) || siswa?.unit || ''
@@ -499,8 +546,16 @@ export async function getQiroah(idSiswa: string, unit = ''): Promise<QueryResult
     return { data: emptyQiroah, error: siswa ? 'Data qiroah di luar unit ananda.' : 'Data siswa belum bisa dimuat.' }
   }
 
+  const limit = Math.min(Math.max(opsi.limit ?? RIWAYAT_PER_HALAMAN, 1), 50)
+  const offset = Math.max(opsi.offset ?? 0, 0)
   const kolom = 'id_qiroah, tanggal, id_siswa, ustadz, jilid, halaman, status, catatan, tugas_rumah, status_setoran, nilai'
   const supabase = getSupabase()
+
+  let total = 0
+  if (opsi.hitungTotal) {
+    total = await hitungBarisSiswa('setoran_qiroah', 'id_qiroah', idSiswa, unitAktif)
+  }
+
   const { rows, error } = await kueriDenganUnit(
     unitAktif,
     () =>
@@ -510,14 +565,14 @@ export async function getQiroah(idSiswa: string, unit = ''): Promise<QueryResult
         .eq('id_siswa', idSiswa)
         .eq('unit', unitAktif)
         .order('tanggal', { ascending: false })
-        .limit(200),
+        .range(offset, offset + limit - 1),
     () =>
       supabase
         .from('setoran_qiroah')
         .select(kolom)
         .eq('id_siswa', idSiswa)
         .order('tanggal', { ascending: false })
-        .limit(200),
+        .range(offset, offset + limit - 1),
     { idSiswa },
   )
 
@@ -527,11 +582,12 @@ export async function getQiroah(idSiswa: string, unit = ''): Promise<QueryResult
   }
 
   const recent = sortedRows(rows).map(toQiroah)
+  if (!opsi.hitungTotal) total = recent.length
 
   return {
     data: {
       latest: recent[0] ?? null,
-      total: recent.length,
+      total,
       recent,
     },
     error: null,
@@ -561,14 +617,16 @@ export async function getJurnal(kelas: string, unit = ''): Promise<QueryResult<J
     let from = 0
     let sertakanUnit = true
 
-    while (true) {
+    while (semua.length < JURNAL_MAX_BARIS) {
+      const sisa = JURNAL_MAX_BARIS - semua.length
+      const ukuran = Math.min(pageSize, sisa)
       const { data, error } = await supabase
         .from('jurnal_pembelajaran')
         .select(sertakanUnit ? `${kolom}, unit` : kolom)
         .or(filterKelas)
         .order('tanggal', { ascending: false })
         .order('jam', { ascending: true })
-        .range(from, from + pageSize - 1)
+        .range(from, from + ukuran - 1)
 
       if (error && sertakanUnit && kolomUnitTidakAda(error)) {
         sertakanUnit = false
@@ -583,8 +641,8 @@ export async function getJurnal(kelas: string, unit = ''): Promise<QueryResult<J
       }
       const baris = (data ?? []) as Record<string, unknown>[]
       semua.push(...baris)
-      if (baris.length < pageSize) break
-      from += pageSize
+      if (baris.length < ukuran) break
+      from += ukuran
     }
 
     return { rows: cocokKelas(semua), error: null }
@@ -632,7 +690,7 @@ export async function getAbsensi(idSiswa: string): Promise<QueryResult<Attendanc
     return { data: emptyAttendance, error }
   }
 
-  const history: AttendanceEntry[] = rekap.rincianTidakHadir.slice(0, 8).map((item) => ({
+  const history: AttendanceEntry[] = rekap.rincianTidakHadir.slice(0, RIWAYAT_RINGKAS_BERANDA).map((item) => ({
     id: item.tanggal,
     date: item.tanggalLabel,
     status: item.status === 'Alpha' ? 'Alpha' : item.status,

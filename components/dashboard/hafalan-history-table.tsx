@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import { History } from 'lucide-react'
 import { statusClass } from '@/lib/format'
 import type { TahfidzEntry } from '@/lib/queries'
@@ -17,8 +16,7 @@ export function HafalanHistoryTable({
   rows: TahfidzEntry[]
   error: string | null
 }) {
-  const [semua, setSemua] = useState(false)
-  const tampil = semua ? rows : rows.slice(0, 6)
+  const tampil = rows
 
   return (
     <DashboardCard
@@ -83,11 +81,6 @@ export function HafalanHistoryTable({
             </tbody>
           </table>
         </div>
-      )}
-      {rows.length > 6 && (
-        <button type="button" onClick={() => setSemua((buka) => !buka)} className="mt-3 text-left text-sm font-bold text-primary">
-          {semua ? 'Tampilkan lebih sedikit' : 'Lihat Selengkapnya'}
-        </button>
       )}
     </DashboardCard>
   )

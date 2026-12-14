@@ -9,17 +9,13 @@ import {
   type PengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
 import { formatKesanggupanBayar } from '@/lib/surat-resmi-keringanan'
+import { KEPALA_SEKOLAH } from '@/lib/kepala-sekolah'
 import {
   dataSuratPengambilanRapor,
   JUDUL_SURAT_PENGAMBILAN_RAPOR,
   KEPALA_SURAT_PENGAMBILAN_RAPOR,
   pengajuanPengambilanRaporAsas,
 } from '@/lib/surat-pengambilan-rapor'
-
-const KEPALA_SEKOLAH = {
-  nama: 'Sri Sunarko Utomo, S.Pd',
-  niy: '197805202013 0208',
-}
 
 function tanggalSurat(iso: string) {
   return formatTanggalKeringanan(iso) || formatTanggalKeringanan(new Date().toISOString())
