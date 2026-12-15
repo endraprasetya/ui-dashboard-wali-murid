@@ -226,7 +226,9 @@ export async function ajukanKeringanan(input: {
   const rencanaPenyelesaian = String(input.rencanaPenyelesaian || '').trim()
   const labelCicilan = labelNominalCicilanPascaAsas(input.pilihanCicilan, input.nominalCicilanLainnya)
   const angkaCicilan = angkaNominalCicilanPascaAsas(input.pilihanCicilan, input.nominalCicilanLainnya)
-  if (angkaCicilan === null) throw new Error('Pilihan nominal cicilan pasca ASAS tidak valid.')
+  if (angkaCicilan === null || !Number.isFinite(angkaCicilan) || angkaCicilan < 0) {
+    throw new Error('Pilihan nominal cicilan pasca ASAS tidak valid.')
+  }
   const nominalCicilanAngka = Math.round(angkaCicilan)
   const tanggalRencanaLunas = isoDariTanggalJakarta(rencanaPenyelesaian) || isoDariTanggalJakarta(rencanaPenyelesaian.slice(0, 10))
   const rencana = tanggalRencanaLunas ? new Date(tanggalRencanaLunas) : new Date(Date.now() + 7 * 86400000)
@@ -268,17 +270,17 @@ export async function ajukanKeringanan(input: {
     nama_wali_murid: namaWaliMurid.slice(0, 200),
     no_wa_aktif: noWaAktif.slice(0, 20),
     alasan_belum_lunas: alasanBelumLunas.slice(0, 2000),
-    nominal_cicilan_pasca_asas: labelCicilan,
+    nominal_cicilan_pasca_asas: labelCicilan.slice(0, 200),
     nominal_cicilan_angka: nominalCicilanAngka,
     rencana_penyelesaian: rencanaPenyelesaian.slice(0, 500),
     status_persetujuan: 'menunggu_persetujuan' as const,
   }
 
   const supabase = getSupabase()
-  const lengkap = await supabase.from(TABEL).insert([barisLengkap]).select(KOLOM_BACA).single()
+  const lengkap = await supabase.from(TABEL).insert([barisLengkap]).select('id').single()
   if (lengkap.error && /column|schema cache|could not find/i.test(lengkap.error.message || '')) {
     throw new Error(
-      'Kolom form wali (nama_wali_murid, no_wa_aktif, alasan_belum_lunas, nominal_cicilan_pasca_asas, nominal_cicilan_angka, rencana_penyelesaian) belum ada. Jalankan supabase/migrations/20261208_pengajuan_kegiatan_form_wali.sql di SQL Editor Supabase, lalu ajukan lagi.',
+      `${lengkap.error.message} Jalankan supabase/migrations/20261208_pengajuan_kegiatan_form_wali.sql di SQL Editor Supabase (kolom nama_wali_murid, no_wa_aktif, alasan_belum_lunas, nominal_cicilan_pasca_asas, nominal_cicilan_angka, rencana_penyelesaian), lalu ajukan lagi.`,
     )
   }
   const data = lengkap.data
