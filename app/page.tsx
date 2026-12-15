@@ -12,10 +12,10 @@ import { PortalGagal, PortalKerangka } from '@/components/dashboard/portal-keran
 import { UjianBanner } from '@/components/dashboard/ujian-banner'
 import { UjianQiroahRiwayat } from '@/components/dashboard/ujian-qiroah-riwayat'
 import { ambilKeuanganAmpss } from '@/lib/ampss'
-import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
+import { muatPengajuanUntukNis } from '@/lib/pengajuan-keringanan'
 import { muatMateriHafalanAsas } from '@/lib/materi-hafalan-asas'
 import { namaWaliDariDataDiri, noWaDariDataDiri } from '@/lib/pengaduan-wali'
-import { bolehTampilTombolAjukanKegiatan } from '@/lib/pengajuan-keringanan-tampilan'
+import { bolehTampilTombolAjukanKegiatan, pengajuanUtamaUntukTampilan } from '@/lib/pengajuan-keringanan-tampilan'
 import { muatPortal } from '@/lib/muat-portal'
 import { dalamLimaHariSejakUjian } from '@/lib/ujian-rentang'
 
@@ -28,9 +28,11 @@ export default async function DashboardPage() {
   if (gagal || !dashboard.student) return <PortalGagal pesan={gagal || 'Data siswa belum bisa dimuat.'} />
 
   const keuangan = await ambilKeuanganAmpss(dashboard.student.idSiswa, dashboard.student.nis)
-  const daftarKeringanan = await muatPengajuanUntukNis([dashboard.student.nis, dashboard.student.idSiswa])
-  const keringanan =
-    pengajuanTerbaru(daftarKeringanan, dashboard.student.nis, dashboard.student.idSiswa) ?? null
+  const daftarKeringanan = await muatPengajuanUntukNis(
+    [dashboard.student.nis, dashboard.student.idSiswa],
+    dashboard.student.unit,
+  )
+  const keringanan = pengajuanUtamaUntukTampilan(daftarKeringanan) ?? null
   const materiHafalan = await muatMateriHafalanAsas(dashboard.student.idSiswa, dashboard.student.nis)
   const bolehAjukan = bolehTampilTombolAjukanKegiatan({
     belumTerbayar: keuangan.ringkas.belumTerbayar,

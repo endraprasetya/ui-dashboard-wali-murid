@@ -109,7 +109,7 @@ export async function getNotifikasiWali(idSiswa: string): Promise<{ item: ButirN
 
   const notifKeringanan: ButirNotifikasi[] = []
   try {
-    const daftar = await muatPengajuanUntukNis([siswa.nis, idSiswa])
+    const daftar = await muatPengajuanUntukNis([siswa.nis, idSiswa], siswa.unit)
     const batas = Date.now() - 45 * 24 * 60 * 60 * 1000
     for (const item of daftar) {
       if (item.statusPersetujuan !== 'disetujui') continue

@@ -15,6 +15,7 @@ import {
   JUDUL_SURAT_PENGAMBILAN_RAPOR,
   KEPALA_SURAT_PENGAMBILAN_RAPOR,
   pengajuanPengambilanRaporAsas,
+  TAHUN_PELAJARAN_BAWAAN,
 } from '@/lib/surat-pengambilan-rapor'
 
 function tanggalSurat(iso: string) {
@@ -127,7 +128,7 @@ export function PratinjauSuratRekomendasi({
             <li>Target penyelesaian seluruh tunggakan: {surat.target}</li>
           </ol>
           <p className="text-justify">
-            Berdasarkan permohonan tersebut, sekolah memberikan rekomendasi pengambilan rapor Semester 1 Tahun Pelajaran {surat.tahunPelajaran} dengan ketentuan sebagai berikut:
+            Berdasarkan permohonan tersebut, sekolah memberikan rekomendasi pengambilan rapor Semester 1 Tahun Pelajaran {TAHUN_PELAJARAN_BAWAAN} dengan ketentuan sebagai berikut:
           </p>
           <ol className="my-3 ml-5 list-decimal space-y-1 pl-4 text-justify">
             <li>Wali murid berkomitmen untuk menyelesaikan seluruh sisa kewajiban administrasi sesuai target waktu yang telah disampaikan.</li>

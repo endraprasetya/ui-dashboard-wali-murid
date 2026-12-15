@@ -10,7 +10,7 @@ import {
   type PengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan'
 import { draftSuratResmiKeringanan } from '@/lib/surat-resmi-keringanan'
-import { angkaTunggakanAktif } from '@/lib/pengajuan-keringanan-tampilan'
+import { angkaTunggakanAktif, JENIS_KEGIATAN_AKTIF_PENGAJUAN } from '@/lib/pengajuan-keringanan-tampilan'
 import { ambilKeuanganAmpss } from '@/lib/ampss'
 import { muatSiswaUnit } from '@/lib/isolasi-kueri'
 import { getSession } from '@/lib/session'
@@ -24,7 +24,7 @@ export async function muatKeringananSiswaLogin(): Promise<{ pengajuan: Pengajuan
   if (!siswa) return { pengajuan: null, galat: null }
 
   try {
-    const daftar = await muatPengajuanUntukNis([siswa.nis, siswa.idSiswa, session.idSiswa])
+    const daftar = await muatPengajuanUntukNis([siswa.nis, siswa.idSiswa, session.idSiswa], siswa.unit)
     return { pengajuan: pengajuanTerbaru(daftar, siswa.nis, siswa.idSiswa, session.idSiswa) ?? null, galat: null }
   } catch {
     return { pengajuan: null, galat: 'Pengajuan keringanan belum dapat dimuat.' }
@@ -46,6 +46,9 @@ export async function kirimPengajuanKeringanan(input: {
 
   const siswa = await muatSiswaUnit(session.idSiswa)
   if (!siswa) return { error: 'Data siswa tidak dikenali.', pengajuan: null }
+  if (String(input.jenisKegiatan || '').trim() !== JENIS_KEGIATAN_AKTIF_PENGAJUAN) {
+    return { error: 'Saat ini hanya pengajuan Pengambilan rapor ASAS yang dapat diajukan.', pengajuan: null }
+  }
 
   const keuangan = await ambilKeuanganAmpss(siswa.idSiswa, siswa.nis)
   if (keuangan.yatim) {
@@ -101,7 +104,7 @@ export async function kirimSuratResmiKeringanan(input: {
   if (!siswa) return { error: 'Data siswa tidak dikenali.' }
 
   try {
-    const daftar = await muatPengajuanUntukNis([siswa.nis, siswa.idSiswa, session.idSiswa])
+    const daftar = await muatPengajuanUntukNis([siswa.nis, siswa.idSiswa, session.idSiswa], siswa.unit)
     const pengajuan = pengajuanTerbaru(daftar, siswa.nis, siswa.idSiswa, session.idSiswa)
     if (!pengajuan || pengajuan.id !== input.idPengajuan) {
       return { error: 'Pengajuan tidak dikenali.' }

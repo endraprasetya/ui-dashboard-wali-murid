@@ -2,6 +2,7 @@ import 'server-only'
 
 import { unstable_noStore as noStore } from 'next/cache'
 import {
+  JENIS_KEGIATAN_AKTIF_PENGAJUAN,
   JENIS_KEGIATAN_PENGAJUAN,
   normalisasiStatusPengajuan,
   angkaNominalCicilanPascaAsas,
@@ -13,14 +14,15 @@ import {
   type StatusPengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
 import { normalisasiNoWa, validasiNoWa } from '@/lib/pengaduan-wali-shared'
-import { unitLogin } from '@/lib/unit-isolasi'
+import { unitLogin, unitSama } from '@/lib/unit-isolasi'
 import { getSupabase } from '@/lib/supabase'
 
 export type { PengajuanKeringanan, StatusPengajuanKeringanan } from '@/lib/pengajuan-keringanan-tampilan'
 
 const TABEL = 'tabel_pengajuan_keringanan'
-const KOLOM_BACA =
-  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_kepsek,catatan_keputusan,tanggal_persetujuan,diputuskan_pada,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada,nama_wali_murid,no_wa_aktif,alasan_belum_lunas,nominal_cicilan_pasca_asas,nominal_cicilan_angka,rencana_penyelesaian'
+const KOLOM_INTI =
+  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,nomor_surat,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_kepsek,catatan_keputusan,tanggal_persetujuan,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada,nama_wali_murid,no_wa_aktif,alasan_belum_lunas,nominal_cicilan_pasca_asas,nominal_cicilan_angka,rencana_penyelesaian'
+const KOLOM_BACA = `${KOLOM_INTI},diputuskan_pada`
 
 const KOLOM_BALIK_INSERT =
   'id,unit,nis,nama_siswa,kelas,nominal_tunggakan,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,status_persetujuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,dibuat_pada'
@@ -109,6 +111,18 @@ function nisSama(kiri: string, kanan: string) {
   return Boolean(a && b && a === b)
 }
 
+function kolomTidakAda(pesan: string) {
+  return /column|schema cache|could not find/i.test(pesan)
+}
+
+/** Baris tanpa unit tetap milik NIS yang sudah disaring. Unit terisi harus sama (case-insensitive). */
+function barisPengajuanMilikUnit(unitBaris: unknown, unitNorm: string) {
+  if (!unitNorm) return true
+  const baris = String(unitBaris ?? '').trim()
+  if (!baris) return true
+  return unitSama(baris, unitNorm)
+}
+
 export function pengajuanTerbaru(daftar: PengajuanKeringanan[], ...kunci: string[]) {
   if (daftar.length === 0) return undefined
   const cocok = daftar.filter((item) => kunci.some((nilai) => nisSama(item.nis, nilai)))
@@ -116,32 +130,62 @@ export function pengajuanTerbaru(daftar: PengajuanKeringanan[], ...kunci: string
   return [...sumber].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada))[0]
 }
 
-export async function muatPengajuanUntukNis(nis: string[]): Promise<PengajuanKeringanan[]> {
+export async function muatPengajuanUntukNis(nis: string[], unit?: string | null): Promise<PengajuanKeringanan[]> {
   noStore()
   const unik = [...new Set(nis.flatMap((nilai) => [String(nilai || '').trim(), angkaNis(nilai)]).filter(Boolean))]
+  const digitDiminta = [...new Set(unik.map((nilai) => angkaNis(nilai)).filter((nilai) => nilai.length >= 3))]
   if (unik.length === 0) return []
 
+  const unitNorm = unitKeringanan(unit)
   const supabase = getSupabase()
-  let { data, error } = await supabase
-    .from(TABEL)
-    .select(KOLOM_BACA)
-    .in('nis', unik)
-    .order('dibuat_pada', { ascending: false })
-    .limit(50)
+
+  const tarik = async (kolom: string, longgar: boolean) => {
+    let qb = supabase.from(TABEL).select(kolom).order('dibuat_pada', { ascending: false }).limit(30)
+    if (longgar && digitDiminta.length > 0) {
+      const atau = digitDiminta.map((nilai) => `nis.ilike.%${nilai}%`).join(',')
+      qb = qb.or(atau)
+    } else {
+      qb = qb.in('nis', unik)
+    }
+    return qb
+  }
+
+  const namaKolomHilang = (pesan: string) =>
+    /column (?:[\w."]+\.)?(\w+) does not exist/i.exec(pesan)?.[1] ||
+    /could not find the '(\w+)' column/i.exec(pesan)?.[1] ||
+    ''
+
+  const tarikAman = async (longgar: boolean) => {
+    let kolom = KOLOM_BACA.split(',')
+    let hasil = await tarik(kolom.join(','), longgar)
+    for (let langkah = 0; hasil.error && kolomTidakAda(hasil.error.message) && langkah < 8; langkah += 1) {
+      const hilang = namaKolomHilang(hasil.error.message)
+      if (!hilang || !kolom.includes(hilang)) break
+      kolom = kolom.filter((nama) => nama !== hilang)
+      hasil = await tarik(kolom.join(','), longgar)
+    }
+    return hasil
+  }
+
+  let { data, error } = await tarikAman(false)
+  if (!error && (data || []).length === 0 && digitDiminta.length > 0) {
+    const longgar = await tarikAman(true)
+    if (!longgar.error) {
+      data = longgar.data
+      error = null
+    }
+  }
 
   if (error) {
     console.error('pengajuan keringanan muat', error.message)
-    const ulang = await supabase.from(TABEL).select('*').in('nis', unik).limit(50)
-    data = ulang.data
-    error = ulang.error
-  }
-
-  if (error) {
-    console.error('pengajuan keringanan muat ulang', error.message)
     return []
   }
 
-  return (data || []).map((row) => petakan(row as Record<string, unknown>)).filter((row): row is PengajuanKeringanan => Boolean(row))
+  return (data || [])
+    .map((row) => petakan(row as Record<string, unknown>))
+    .filter((row): row is PengajuanKeringanan => Boolean(row))
+    .filter((row) => digitDiminta.length === 0 || digitDiminta.some((nilai) => nisSama(row.nis, nilai)))
+    .filter((row) => barisPengajuanMilikUnit(row.unit, unitNorm))
 }
 
 export async function ajukanKeringanan(input: {
@@ -192,11 +236,14 @@ export async function ajukanKeringanan(input: {
   if (!namaSiswa) throw new Error('Nama siswa belum terbaca.')
   if (!unit) throw new Error('Unit ananda belum terbaca.')
   if (!(nominalTunggakan > 0)) throw new Error('Pengajuan hanya untuk ananda yang masih memiliki tunggakan.')
+  if (jenisKegiatan !== JENIS_KEGIATAN_AKTIF_PENGAJUAN) {
+    throw new Error('Saat ini hanya pengajuan Pengambilan rapor ASAS yang dapat diajukan.')
+  }
   if (!(JENIS_KEGIATAN_PENGAJUAN as readonly string[]).includes(jenisKegiatan)) {
     throw new Error('Jenis kegiatan / keperluan wajib dipilih.')
   }
 
-  const sudah = await muatPengajuanUntukNis([nis])
+  const sudah = await muatPengajuanUntukNis([nis], unit)
   const kunciJenis = jenisKegiatan.trim().toLowerCase()
   const duplikat = sudah.find((item) => {
     const sama = String(item.jenisKegiatan || '').trim().toLowerCase() === kunciJenis
@@ -228,7 +275,7 @@ export async function ajukanKeringanan(input: {
   }
 
   const supabase = getSupabase()
-  const lengkap = await supabase.from(TABEL).insert([barisLengkap]).select('*').single()
+  const lengkap = await supabase.from(TABEL).insert([barisLengkap]).select(KOLOM_BACA).single()
   if (lengkap.error && /column|schema cache|could not find/i.test(lengkap.error.message || '')) {
     throw new Error(
       'Kolom form wali (nama_wali_murid, no_wa_aktif, alasan_belum_lunas, nominal_cicilan_pasca_asas, nominal_cicilan_angka, rencana_penyelesaian) belum ada. Jalankan supabase/migrations/20261208_pengajuan_kegiatan_form_wali.sql di SQL Editor Supabase, lalu ajukan lagi.',

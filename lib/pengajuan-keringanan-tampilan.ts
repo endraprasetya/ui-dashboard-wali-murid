@@ -34,14 +34,14 @@ export type PengajuanKeringanan = {
 export function normalisasiStatusPengajuan(nilai: unknown): StatusPengajuanKeringanan | null {
   const teks = String(nilai || '').trim().toLowerCase()
   if (teks === 'pending' || teks === 'menunggu_persetujuan') return 'menunggu_persetujuan'
-  if (teks === 'disetujui') return 'disetujui'
+  if (teks === 'disetujui' || teks === 'diterima' || teks === 'telah disetujui') return 'disetujui'
   if (teks === 'ditolak') return 'ditolak'
   return null
 }
 
 export function labelStatusPengajuanKeringanan(status: StatusPengajuanKeringanan) {
   if (status === 'menunggu_persetujuan') return 'Menunggu persetujuan kepala sekolah'
-  if (status === 'disetujui') return 'Telah disetujui'
+  if (status === 'disetujui') return 'Disetujui / Diterima'
   return 'Pengajuan ditolak'
 }
 
@@ -182,6 +182,9 @@ export const JENIS_KEGIATAN_PENGAJUAN = [
   'Pengambilan rapor ASAT',
 ] as const
 
+/** Satu-satunya jenis kegiatan yang dapat diajukan dari Portal Wali (opsi lain tetap tampil, nonaktif). */
+export const JENIS_KEGIATAN_AKTIF_PENGAJUAN = 'Pengambilan rapor ASAS' as const
+
 export const MEKANISME_PELUNASAN = ['Cash / Tunai', 'Mengangsur tiap bulan'] as const
 
 export type JenisKegiatanPengajuan = (typeof JENIS_KEGIATAN_PENGAJUAN)[number]
@@ -220,8 +223,70 @@ export function jenisKegiatanSudahDiajukan(daftar: PengajuanKeringanan[], jenis:
 
 export function labelOpsiJenisKegiatan(opsi: JenisKegiatanPengajuan, daftar: PengajuanKeringanan[]) {
   const ada = jenisKegiatanSudahDiajukan(daftar, opsi)
-  if (!ada) return opsi
+  if (!ada) {
+    if (kunciJenisKegiatan(opsi) !== kunciJenisKegiatan(JENIS_KEGIATAN_AKTIF_PENGAJUAN)) {
+      return `${opsi} — Sementara tidak tersedia`
+    }
+    return opsi
+  }
   return `${opsi} — Sudah diajukan (${labelStatusPengajuanKeringanan(ada.statusPersetujuan)})`
+}
+
+export function jenisKegiatanDapatDipilih(daftar: PengajuanKeringanan[]) {
+  return !jenisKegiatanSudahDiajukan(daftar, JENIS_KEGIATAN_AKTIF_PENGAJUAN)
+}
+
+export function opsiJenisKegiatanTerdisable(opsi: JenisKegiatanPengajuan, daftar: PengajuanKeringanan[]) {
+  if (jenisKegiatanSudahDiajukan(daftar, opsi)) return true
+  return kunciJenisKegiatan(opsi) !== kunciJenisKegiatan(JENIS_KEGIATAN_AKTIF_PENGAJUAN)
+}
+
+export function pengambilanRaporAsas(jenis?: string | null) {
+  return kunciJenisKegiatan(jenis) === kunciJenisKegiatan(JENIS_KEGIATAN_AKTIF_PENGAJUAN)
+}
+
+function urutTerbaru(daftar: PengajuanKeringanan[]) {
+  return [...daftar].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada))
+}
+
+/** Pengajuan utama untuk kotak Permohonan Rekomendasi (prioritas Pengambilan rapor ASAS terbaru). */
+export function pengajuanUtamaUntukTampilan(daftar: PengajuanKeringanan[]) {
+  const asas = urutTerbaru(daftar.filter((item) => pengambilanRaporAsas(item.jenisKegiatan)))
+  if (asas[0]) return asas[0]
+  return urutTerbaru(daftar)[0]
+}
+
+function terkaitPengambilanRaporAsas(jenis?: string | null) {
+  const kunci = kunciJenisKegiatan(jenis)
+  return pengambilanRaporAsas(jenis) || kunci === 'asas' || /pengambilan\s+rapor/.test(kunci)
+}
+
+/** Riwayat Pengambilan rapor ASAS (termasuk pengajuan ASAS pada NIS yang sama), terbaru dulu. */
+export function riwayatPengambilanRaporAsas(daftar: PengajuanKeringanan[], kecualiId?: string) {
+  return urutTerbaru(daftar.filter((item) => terkaitPengambilanRaporAsas(item.jenisKegiatan))).filter(
+    (item) => !kecualiId || item.id !== kecualiId,
+  )
+}
+
+export function ringkasIsianRekomendasi(item: PengajuanKeringanan) {
+  const cicilanLabel = item.nominalCicilanPascaAsas.trim()
+  const cicilan =
+    cicilanLabel ||
+    (item.nominalCicilanAngka > 0
+      ? rupiahKeringanan(item.nominalCicilanAngka)
+      : item.nominalAngsuran > 0
+        ? rupiahKeringanan(item.nominalAngsuran)
+        : '—')
+  const alasan = (item.alasanBelumLunas || item.alasanPengajuan).replace(/^\[[^\]]+\]\s*/, '').trim() || '—'
+  const target = item.rencanaPenyelesaian.trim() || formatTanggalKeringanan(item.tanggalRencanaLunas) || '—'
+  return {
+    tanggal: formatTanggalKeringanan(item.dibuatPada) || '—',
+    jenis: item.jenisKegiatan.trim() || '—',
+    tunggakan: rupiahKeringanan(item.nominalTunggakan),
+    cicilan,
+    alasan,
+    target,
+  }
 }
 
 export function judulPengajuanKegiatan(jenis?: string) {
@@ -256,7 +321,7 @@ export function tanggalLokalJakarta(offsetHari = 0) {
 }
 
 export function statusDisetujuiKegiatan(_jenis?: string) {
-  return 'Telah disetujui'
+  return 'Disetujui / Diterima'
 }
 
 export function keteranganPelunasanPengajuan(pengajuan: Pick<PengajuanKeringanan, 'nominalTunggakan' | 'nominalAngsuran' | 'mekanismePelunasan' | 'tanggalRencanaLunas'>) {
@@ -329,12 +394,19 @@ export function ringkasanStatusKeringanan(pengajuan: PengajuanKeringanan): Ringk
 export function kelasToneKeringanan(tone: ToneStatusKeringanan) {
   switch (tone) {
     case 'emerald':
-      return 'border-emerald-300 bg-emerald-50 text-emerald-950'
+      return 'border-2 border-green-500 bg-green-100 text-green-950'
     case 'sky':
-      return 'border-sky-300 bg-sky-50 text-sky-950'
+      return 'border-2 border-sky-400 bg-sky-50 text-sky-950'
     case 'rose':
-      return 'border-rose-300 bg-rose-50 text-rose-950'
+      return 'border-2 border-red-500 bg-red-100 text-red-950'
     default:
-      return 'border-amber-300 bg-amber-50 text-amber-950'
+      return 'border-2 border-yellow-500 bg-yellow-100 text-yellow-950'
   }
+}
+
+/** Badge status riwayat pengajuan (kuning / merah / hijau). */
+export function kelasBadgeStatusPengajuan(status: StatusPengajuanKeringanan) {
+  if (status === 'disetujui') return 'bg-green-500 text-white ring-2 ring-green-600/50'
+  if (status === 'ditolak') return 'bg-red-500 text-white ring-2 ring-red-600/50'
+  return 'bg-yellow-400 text-yellow-950 ring-2 ring-yellow-500/60'
 }

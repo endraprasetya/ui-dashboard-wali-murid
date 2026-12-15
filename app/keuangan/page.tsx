@@ -6,7 +6,8 @@ import { SegarkanPengajuan } from '@/components/dashboard/segarkan-pengajuan'
 import { NoticeStatusKeringanan } from '@/components/dashboard/notice-status-keringanan'
 import { ambilKeuanganAmpss } from '@/lib/ampss'
 import type { TagihanAmpss } from '@/lib/ampss-parse'
-import { muatPengajuanUntukNis, pengajuanTerbaru } from '@/lib/pengajuan-keringanan'
+import { muatPengajuanUntukNis } from '@/lib/pengajuan-keringanan'
+import { pengajuanUtamaUntukTampilan } from '@/lib/pengajuan-keringanan-tampilan'
 import { getDataDiriSiswa } from '@/lib/data-diri'
 import { namaWaliDariDataDiri, noWaDariDataDiri } from '@/lib/pengaduan-wali'
 import { RiwayatPembayaranAmpss } from '@/components/dashboard/riwayat-pembayaran-ampss'
@@ -56,9 +57,11 @@ export default async function KeuanganPage() {
   if (gagal || !dashboard.student) return <PortalGagal pesan={gagal || 'Data siswa belum bisa dimuat.'} />
 
   const keuangan = await ambilKeuanganAmpss(dashboard.student.idSiswa, dashboard.student.nis)
-  const daftarKeringanan = await muatPengajuanUntukNis([dashboard.student.nis, dashboard.student.idSiswa])
-  const pengajuanKeringanan =
-    pengajuanTerbaru(daftarKeringanan, dashboard.student.nis, dashboard.student.idSiswa) ?? null
+  const daftarKeringanan = await muatPengajuanUntukNis(
+    [dashboard.student.nis, dashboard.student.idSiswa],
+    dashboard.student.unit,
+  )
+  const pengajuanKeringanan = pengajuanUtamaUntukTampilan(daftarKeringanan) ?? null
   const diri = await getDataDiriSiswa(dashboard.student.idSiswa)
 
   return (

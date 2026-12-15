@@ -2,7 +2,7 @@ import { KEPALA_SURAT_RESMI } from '@/lib/kepala-sekolah'
 import { rupiahKeringanan, type PengajuanKeringanan } from '@/lib/pengajuan-keringanan-tampilan'
 
 export function pengajuanPengambilanRaporAsas(jenis?: string | null) {
-  return /pengambilan\s+rapor\s+asas/i.test(String(jenis || ''))
+  return /pengambilan\s+rapor/i.test(String(jenis || ''))
 }
 
 export const JUDUL_SURAT_PENGAMBILAN_RAPOR = 'SURAT REKOMENDASI PENGAMBILAN RAPOR'

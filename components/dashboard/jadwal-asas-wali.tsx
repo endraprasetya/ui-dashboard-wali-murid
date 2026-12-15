@@ -11,6 +11,9 @@ import {
   type StatusHariAsas,
 } from '@/lib/jadwal-asas'
 
+/** Sementara disembunyikan di Portal Wali; komponen & data jadwal tetap ada. */
+export const TAMPILKAN_JADWAL_ASAS_WALI = false
+
 function kelasBadge(status: StatusHariAsas) {
   if (status === 'Hari Ini') return 'bg-sky-700 text-white'
   if (status === 'Besok') return 'bg-emerald-100 text-emerald-900'
@@ -24,6 +27,8 @@ export function JadwalAsasWali({ kelas }: { kelas: string }) {
   const jadwal = useMemo(() => (jenjang ? jadwalAsasUntukJenjang(jenjang) : []), [jenjang])
   const ringkas = useMemo(() => jadwalAsasRingkas(jadwal), [jadwal])
   const tampil = showAll ? jadwal : ringkas.items
+
+  if (!TAMPILKAN_JADWAL_ASAS_WALI) return null
 
   return (
     <section aria-label="Jadwal ASAS I" className="rounded-2xl border bg-card p-4 shadow-sm">

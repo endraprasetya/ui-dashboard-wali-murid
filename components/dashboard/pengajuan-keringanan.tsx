@@ -4,19 +4,19 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, FileText, X } from 'lucide-react'
 import { kirimPengajuanKeringanan } from '@/lib/keringanan-actions'
-import { NoticeStatusKeringanan } from '@/components/dashboard/notice-status-keringanan'
 import { PratinjauSuratRekomendasi } from '@/components/dashboard/pratinjau-surat-keringanan'
-import { pengajuanPengambilanRaporAsas } from '@/lib/surat-pengambilan-rapor'
+import { IsiPermohonanRekomendasi } from '@/components/dashboard/ringkasan-pengajuan-rekomendasi'
 import {
-  formatTanggalKeringanan,
   bolehTampilTombolAjukanKegiatan,
+  JENIS_KEGIATAN_AKTIF_PENGAJUAN,
   JENIS_KEGIATAN_PENGAJUAN,
+  jenisKegiatanDapatDipilih,
   jenisKegiatanSudahDiajukan,
   judulPengajuanKegiatan,
+  opsiJenisKegiatanTerdisable,
+  pengajuanUtamaUntukTampilan,
   judulPertanyaanCicilan,
-  labelMekanismePelunasan,
   labelOpsiJenisKegiatan,
-  labelStatusPengajuanKeringanan,
   OPSI_CICILAN_NOMINAL_LAINNYA,
   OPSI_CICILAN_PASCA_ASAS,
   angkaTunggakanAktif,
@@ -24,7 +24,6 @@ import {
   tanggalLokalJakarta,
   validasiFormAjukanKegiatan,
   type PengajuanKeringanan,
-  type StatusPengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
 
 function ModalKonfirmasi({
@@ -56,11 +55,6 @@ function ModalKonfirmasi({
   )
 }
 
-function kelasStatus(status: StatusPengajuanKeringanan) {
-  if (status === 'disetujui') return 'bg-emerald-100 text-emerald-800'
-  if (status === 'ditolak') return 'bg-rose-100 text-rose-800'
-  return 'bg-amber-100 text-amber-900'
-}
 
 export function ModalAjukanKegiatan({
   buka,
@@ -93,14 +87,22 @@ export function ModalAjukanKegiatan({
 
   const totalTunggakan = useMemo(() => angkaTunggakanAktif(tunggakan), [tunggakan])
   const riwayat = useMemo(() => daftarPengajuan.filter(Boolean), [daftarPengajuan])
-  const opsiTersedia = useMemo(
-    () => JENIS_KEGIATAN_PENGAJUAN.some((opsi) => !jenisKegiatanSudahDiajukan(riwayat, opsi)),
-    [riwayat],
-  )
+  const opsiTersedia = useMemo(() => jenisKegiatanDapatDipilih(riwayat), [riwayat])
+
+  useEffect(() => {
+    if (!buka) return
+    if (jenisKegiatanDapatDipilih(riwayat)) {
+      setJenis(JENIS_KEGIATAN_AKTIF_PENGAJUAN)
+    } else {
+      setJenis('')
+    }
+  }, [buka, riwayat])
 
   useEffect(() => {
     if (!buka || !jenis) return
-    if (jenisKegiatanSudahDiajukan(riwayat, jenis)) setJenis('')
+    if (jenisKegiatanSudahDiajukan(riwayat, jenis) || opsiJenisKegiatanTerdisable(jenis as (typeof JENIS_KEGIATAN_PENGAJUAN)[number], riwayat)) {
+      setJenis('')
+    }
   }, [buka, jenis, riwayat])
 
   if (!buka) return null
@@ -183,17 +185,22 @@ export function ModalAjukanKegiatan({
             >
               <option value="">Pilih jenis kegiatan</option>
               {JENIS_KEGIATAN_PENGAJUAN.map((opsi) => {
-                const terkunci = Boolean(jenisKegiatanSudahDiajukan(riwayat, opsi))
+                const nonaktif = opsiJenisKegiatanTerdisable(opsi, riwayat)
                 return (
-                  <option key={opsi} value={opsi} disabled={terkunci}>
+                  <option key={opsi} value={opsi} disabled={nonaktif}>
                     {labelOpsiJenisKegiatan(opsi, riwayat)}
                   </option>
                 )
               })}
             </select>
+            {opsiTersedia ? (
+              <p className="mt-1.5 text-xs font-medium text-muted-foreground">
+                Saat ini hanya <span className="font-bold text-foreground">Pengambilan rapor ASAS</span> yang dapat diajukan.
+              </p>
+            ) : null}
             {!opsiTersedia ? (
               <p className="mt-1.5 text-xs font-medium text-muted-foreground">
-                Semua jenis kegiatan sudah pernah diajukan. Pantau status pada riwayat di bawah.
+                Pengajuan Pengambilan rapor ASAS sudah pernah diajukan. Pantau status pada riwayat di bawah.
               </p>
             ) : null}
           </label>
@@ -333,20 +340,17 @@ export function TombolAjukanKeringanan({
     }
     return [...unik.values()].sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada))
   }, [daftar, lokal, pengajuan])
-  const terkini = riwayat[0] ?? pengajuan
-  const suratPengambilan =
-    riwayat.find((item) => item.statusPersetujuan === 'disetujui' && pengajuanPengambilanRaporAsas(item.jenisKegiatan)) ?? null
-  const status: StatusPengajuanKeringanan | null = terkini?.statusPersetujuan ?? null
+  const terkini = pengajuanUtamaUntukTampilan(riwayat) ?? pengajuan
   const bolehAjukan = bolehTampilTombolAjukanKegiatan({ belumTerbayar: tunggakan, yatim })
-  const judulKartu = judulPengajuanKegiatan(terkini?.jenisKegiatan)
+  const judulKartu = judulPengajuanKegiatan(terkini?.jenisKegiatan || 'Pengambilan rapor ASAS')
+  const adaPengajuan = riwayat.length > 0
 
   const tutupKonfirmasiAwal = () => {
     setKonfirmasiAwal(false)
     router.refresh()
   }
 
-  if (!terkini && (yatim || tunggakan <= 0)) return null
-  const disetujui = status === 'disetujui' && Boolean(terkini)
+  if (!adaPengajuan && (yatim || (!bolehAjukan && tunggakan <= 0))) return null
 
   return (
     <>
@@ -354,62 +358,23 @@ export function TombolAjukanKeringanan({
         <div className="flex items-start gap-2">
           <FileText className="mt-0.5 size-4 shrink-0 text-sky-800" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-foreground">{judulKartu}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {disetujui
-                ? 'Pengajuan telah disetujui. Surat rekomendasi Kepala Sekolah dapat dibuka di bawah.'
-                : 'Ajukan rekomendasi agar ananda dapat mengikuti kegiatan, ujian, atau pengambilan rapor.'}
-            </p>
-
-            {bolehAjukan ? (
-              <button
-                type="button"
-                onClick={() => setModal(true)}
-                className="mt-3 w-full whitespace-normal rounded-xl bg-sky-800 px-4 py-2.5 text-center text-sm font-bold leading-snug text-white transition hover:bg-sky-900 sm:w-auto"
-              >
-                Ajukan
-              </button>
-            ) : null}
-
-            {terkini ? <NoticeStatusKeringanan pengajuan={terkini} /> : null}
-
-            {riwayat.length > 0 ? (
-              <ul className="mt-3 space-y-2">
-                {riwayat.map((item) => (
-                  <li key={item.id || `${item.jenisKegiatan}-${item.dibuatPada}`} className="rounded-xl border bg-white px-3 py-2.5 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-extrabold text-foreground">{judulPengajuanKegiatan(item.jenisKegiatan)}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${kelasStatus(item.statusPersetujuan)}`}>
-                        {labelStatusPengajuanKeringanan(item.statusPersetujuan)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-muted-foreground">Jenis kegiatan: {item.jenisKegiatan || '—'}</p>
-                    <p className="text-muted-foreground">Rencana pelunasan: {formatTanggalKeringanan(item.tanggalRencanaLunas) || '—'}</p>
-                    <p className="text-muted-foreground">Mekanisme: {labelMekanismePelunasan(item)}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {disetujui && terkini ? (
-              <button
-                type="button"
-                onClick={() => setPratinjau(terkini)}
-                className="mt-3 rounded-xl border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-50"
-              >
-                Lihat Surat Rekomendasi
-              </button>
-            ) : null}
-            {suratPengambilan && suratPengambilan.id !== terkini?.id ? (
-              <button
-                type="button"
-                onClick={() => setPratinjau(suratPengambilan)}
-                className="mt-3 ml-2 rounded-xl border border-emerald-700 bg-white px-3 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-50"
-              >
-                Lihat Surat Rekomendasi Pengambilan Rapor
-              </button>
-            ) : null}
-
+            <p className="text-sm font-extrabold text-foreground">{judulKartu}</p>
+            <IsiPermohonanRekomendasi
+              daftar={riwayat}
+              pada={terkini}
+              onBukaSurat={setPratinjau}
+              ajukan={
+                bolehAjukan ? (
+                  <button
+                    type="button"
+                    onClick={() => setModal(true)}
+                    className="mt-3 w-full whitespace-normal rounded-xl bg-sky-800 px-4 py-2.5 text-center text-sm font-bold leading-snug text-white transition hover:bg-sky-900 sm:w-auto"
+                  >
+                    Ajukan
+                  </button>
+                ) : undefined
+              }
+            />
             {galat && !modal ? <p className="mt-2 text-xs text-destructive">{galat}</p> : null}
           </div>
         </div>
