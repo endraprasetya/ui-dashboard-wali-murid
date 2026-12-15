@@ -21,7 +21,7 @@ export type { PengajuanKeringanan, StatusPengajuanKeringanan } from '@/lib/penga
 
 const TABEL = 'tabel_pengajuan_keringanan'
 const KOLOM_INTI =
-  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,nomor_surat,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_kepsek,catatan_keputusan,tanggal_persetujuan,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada,nama_wali_murid,no_wa_aktif,alasan_belum_lunas,nominal_cicilan_pasca_asas,nominal_cicilan_angka,rencana_penyelesaian'
+  'id,dibuat_pada,unit,nis,nama_siswa,kelas,nominal_tunggakan,nomor_surat,kesanggupan_bayar,tanggal_rencana_lunas,alasan_pengajuan,jenis_kegiatan,mekanisme_pelunasan,nominal_angsuran,status_persetujuan,catatan_keputusan,catatan_kepsek,tanggal_persetujuan,nomor_surat_rekomendasi,surat_resmi_isi,surat_resmi_dikirim_pada,nama_wali_murid,no_wa_aktif,alasan_belum_lunas,nominal_cicilan_pasca_asas,nominal_cicilan_angka,rencana_penyelesaian'
 const KOLOM_BACA = `${KOLOM_INTI},diputuskan_pada`
 
 const KOLOM_BALIK_INSERT =

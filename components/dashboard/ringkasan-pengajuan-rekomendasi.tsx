@@ -7,8 +7,22 @@ import {
   pengajuanUtamaUntukTampilan,
   ringkasIsianRekomendasi,
   riwayatPengambilanRaporAsas,
+  teksAlasanPenolakanPengajuan,
   type PengajuanKeringanan,
 } from '@/lib/pengajuan-keringanan-tampilan'
+
+function BlokAlasanPenolakan({ item }: { item: PengajuanKeringanan }) {
+  if (item.statusPersetujuan !== 'ditolak') return null
+  const alasan = teksAlasanPenolakanPengajuan(item)
+  return (
+    <div className="mt-3 rounded-xl border-2 border-red-400 bg-red-50 px-3 py-2.5 text-xs text-red-950">
+      <p className="font-extrabold">Alasan penolakan dari Kepala Sekolah</p>
+      <p className="mt-1.5 whitespace-pre-wrap leading-relaxed font-medium">
+        {alasan || 'Tidak ada catatan tambahan dari sekolah.'}
+      </p>
+    </div>
+  )
+}
 
 const LABEL_RINGKAS = [
   ['tanggal', 'Tanggal pengajuan'],
@@ -40,6 +54,9 @@ export function TombolSuratRekomendasi({
   pengajuan: PengajuanKeringanan
   onBuka: (item: PengajuanKeringanan) => void
 }) {
+  if (pengajuan.statusPersetujuan === 'ditolak') {
+    return <BlokAlasanPenolakan item={pengajuan} />
+  }
   if (pengajuan.statusPersetujuan !== 'disetujui') {
     return (
       <p className="mt-2 text-[11px] font-medium text-slate-700">
@@ -88,6 +105,7 @@ export function RiwayatPengajuanRekomendasi({
               <p className="text-slate-600">Tunggakan saat pengajuan: {ringkas.tunggakan}</p>
               <p className="text-slate-600">Cicilan setelah ASAS: {ringkas.cicilan}</p>
               <p className="text-slate-600">Target: {ringkas.target}</p>
+              {item.statusPersetujuan === 'ditolak' ? <BlokAlasanPenolakan item={item} /> : null}
               {item.statusPersetujuan === 'disetujui' ? (
                 <button
                   type="button"

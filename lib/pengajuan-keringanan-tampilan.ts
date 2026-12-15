@@ -45,6 +45,11 @@ export function labelStatusPengajuanKeringanan(status: StatusPengajuanKeringanan
   return 'Pengajuan ditolak'
 }
 
+/** Catatan penolakan dari Kepala Sekolah (`catatan_kepsek` / `catatan_keputusan` di Supabase). */
+export function teksAlasanPenolakanPengajuan(pengajuan: Pick<PengajuanKeringanan, 'catatanKeputusan'>) {
+  return String(pengajuan.catatanKeputusan || '').trim()
+}
+
 export const OPSI_CICILAN_PASCA_ASAS = [
   'Belum melakukan pembayaran.',
   'Rp100.000.',
@@ -373,13 +378,14 @@ export function ringkasanStatusKeringanan(pengajuan: PengajuanKeringanan): Ringk
   }
 
   if (pengajuan.statusPersetujuan === 'ditolak') {
+    const alasan = teksAlasanPenolakanPengajuan(pengajuan)
     return {
       tone: 'rose',
       labelStatus: 'Pengajuan ditolak',
       judul,
-      deskripsi:
-        pengajuan.catatanKeputusan?.trim() ||
-        'Pengajuan tidak disetujui. Anda dapat mengajukan permohonan kembali dari halaman Keuangan jika diperlukan.',
+      deskripsi: alasan
+        ? `Alasan penolakan: ${alasan}`
+        : 'Pengajuan tidak disetujui. Anda dapat mengajukan permohonan kembali dari halaman Keuangan jika diperlukan.',
     }
   }
 
