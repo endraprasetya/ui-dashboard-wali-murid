@@ -14,6 +14,7 @@ import { TabelTugasRumah } from '@/components/dashboard/tabel-tugas-rumah'
 import type { HasilDataDiri } from '@/lib/data-diri'
 import type { DashboardData, JurnalEntry, TertibEntry } from '@/lib/queries'
 import { labelMapelGuru, todayIso } from '@/lib/format'
+import { InformasiKeuanganBeranda } from '@/components/dashboard/informasi-keuangan-beranda'
 import { agendaMendatang } from '@/lib/pengumuman'
 import { adaIsiTugas, dahulukanBelumDikerjakan, sudahDikonfirmasi } from '@/lib/tugas-status'
 
@@ -43,9 +44,16 @@ function tugasTerbuka(baris: { id: string; tanggal: string; tugas: string; statu
 export function BerandaRingkas({
   data,
   diri,
+  keuangan,
 }: {
   data: DashboardData
   diri: HasilDataDiri
+  keuangan: {
+    error: string | null
+    belumTerbayar: number
+    terbayar: number
+    yatim?: boolean
+  }
 }) {
   const siswa = data.student
   if (!siswa) return null
@@ -82,38 +90,6 @@ export function BerandaRingkas({
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <KotakRingkas href="/qiroah" judul="Qiroatul Quran" ikon={GraduationCap} nada="blue" pisahTautan>
-        {data.qiroah.error ? (
-          <Kosong teks={data.qiroah.error} />
-        ) : (
-          <div className="space-y-3">
-            <div>
-              <JudulBagian>Riwayat setoran terakhir</JudulBagian>
-              {setoranQiroah ? (
-                <ul>
-                  <Baris kiri={`${setoranQiroah.jilid} · hal. ${setoranQiroah.halaman}`} kanan={setoranQiroah.date} />
-                </ul>
-              ) : (
-                <Kosong teks="Belum ada setoran." />
-              )}
-            </div>
-            <div className="min-w-0 rounded-2xl bg-white p-3 text-slate-900">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tugas belum dikerjakan</p>
-              {tugasQiroah ? (
-                <div className="mt-2">
-                  <TabelTugasRumah jenis="qiroah" batas={1} baris={[tugasQiroah]} konfirmasiAktif={false} />
-                </div>
-              ) : (
-                <p className="py-1 text-xs text-slate-500">Tidak ada tugas yang belum dikerjakan.</p>
-              )}
-            </div>
-            <Link href="/qiroah" className="tombol-buka inline-flex items-center rounded-xl px-3.5 py-2 text-xs font-bold">
-              Buka halaman Qiroah
-            </Link>
-          </div>
-        )}
-      </KotakRingkas>
-
       <KotakRingkas href="/tahfidz" judul="Tahfidzul Quran" ikon={BookHeart} nada="emerald" pisahTautan>
         {data.tahfidz.error ? (
           <Kosong teks={data.tahfidz.error} />
@@ -149,6 +125,38 @@ export function BerandaRingkas({
         )}
       </KotakRingkas>
 
+      <KotakRingkas href="/qiroah" judul="Qiroatul Quran" ikon={GraduationCap} nada="blue" pisahTautan>
+        {data.qiroah.error ? (
+          <Kosong teks={data.qiroah.error} />
+        ) : (
+          <div className="space-y-3">
+            <div>
+              <JudulBagian>Riwayat setoran terakhir</JudulBagian>
+              {setoranQiroah ? (
+                <ul>
+                  <Baris kiri={`${setoranQiroah.jilid} · hal. ${setoranQiroah.halaman}`} kanan={setoranQiroah.date} />
+                </ul>
+              ) : (
+                <Kosong teks="Belum ada setoran." />
+              )}
+            </div>
+            <div className="min-w-0 rounded-2xl bg-white p-3 text-slate-900">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tugas belum dikerjakan</p>
+              {tugasQiroah ? (
+                <div className="mt-2">
+                  <TabelTugasRumah jenis="qiroah" batas={1} baris={[tugasQiroah]} konfirmasiAktif={false} />
+                </div>
+              ) : (
+                <p className="py-1 text-xs text-slate-500">Tidak ada tugas yang belum dikerjakan.</p>
+              )}
+            </div>
+            <Link href="/qiroah" className="tombol-buka inline-flex items-center rounded-xl px-3.5 py-2 text-xs font-bold">
+              Buka halaman Qiroah
+            </Link>
+          </div>
+        )}
+      </KotakRingkas>
+
       <KotakRingkas href="/jurnal" judul="Jurnal Pembelajaran" ikon={NotebookPen} nada="amber">
         {data.jurnal.error ? (
           <Kosong teks={data.jurnal.error} />
@@ -171,6 +179,13 @@ export function BerandaRingkas({
           </div>
         )}
       </KotakRingkas>
+
+      <InformasiKeuanganBeranda
+        error={keuangan.error}
+        belumTerbayar={keuangan.belumTerbayar}
+        terbayar={keuangan.terbayar}
+        yatim={keuangan.yatim}
+      />
 
       <KotakRingkas href="/profil" judul="Profil Siswa" ikon={UserRound} nada="indigo" className="kartu-profil">
         <div className="isi-kartu rounded-2xl p-3 shadow-sm">

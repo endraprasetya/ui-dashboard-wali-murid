@@ -1,7 +1,11 @@
 import { BookOpen } from 'lucide-react'
 import { PESAN_MATERI_HAFALAN_KOSONG, type MateriHafalanAsas } from '@/lib/materi-hafalan-asas'
+import { TAMPILKAN_MATERI_UJIAN_TAHFIDZ_ASAS_WALI } from '@/lib/konfigurasi-beranda-wali'
+
+export { TAMPILKAN_MATERI_UJIAN_TAHFIDZ_ASAS_WALI }
 
 export function MateriHafalanAsasWali({ materi, galat }: { materi: MateriHafalanAsas | null; galat?: string }) {
+  if (!TAMPILKAN_MATERI_UJIAN_TAHFIDZ_ASAS_WALI) return null
   const kosong = !materi || materi.surah.length === 0
 
   return (

@@ -1,11 +1,12 @@
 import { DataBelumLengkap } from '@/components/dashboard/data-belum-lengkap'
 import { BerandaRingkas } from '@/components/dashboard/beranda-ringkas'
+import { ArtikelTanggaKesuksesan } from '@/components/dashboard/artikel-tangga-kesuksesan'
 import { GreetingHero } from '@/components/dashboard/greeting-hero'
 import { BannerKeringananWali } from '@/components/dashboard/banner-keringanan-wali'
 import { SegarkanPengajuan } from '@/components/dashboard/segarkan-pengajuan'
 import { JadwalAsasWali } from '@/components/dashboard/jadwal-asas-wali'
 import { MateriHafalanAsasWali } from '@/components/dashboard/materi-hafalan-asas'
-import { InformasiKeuanganBeranda } from '@/components/dashboard/informasi-keuangan-beranda'
+import { TAMPILKAN_MATERI_UJIAN_TAHFIDZ_ASAS_WALI } from '@/lib/konfigurasi-beranda-wali'
 import { PengingatAsasWali } from '@/components/dashboard/pengingat-asas-wali'
 import { PengingatRaporWali } from '@/components/dashboard/pengingat-rapor-wali'
 import { PortalGagal, PortalKerangka } from '@/components/dashboard/portal-kerangka'
@@ -33,7 +34,9 @@ export default async function DashboardPage() {
     dashboard.student.unit,
   )
   const keringanan = pengajuanUtamaUntukTampilan(daftarKeringanan) ?? null
-  const materiHafalan = await muatMateriHafalanAsas(dashboard.student.idSiswa, dashboard.student.nis)
+  const materiHafalan = TAMPILKAN_MATERI_UJIAN_TAHFIDZ_ASAS_WALI
+    ? await muatMateriHafalanAsas(dashboard.student.idSiswa, dashboard.student.nis)
+    : { materi: null as const, galat: undefined }
   const bolehAjukan = bolehTampilTombolAjukanKegiatan({
     belumTerbayar: keuangan.ringkas.belumTerbayar,
     errorKeuangan: keuangan.error,
@@ -51,6 +54,7 @@ export default async function DashboardPage() {
     <PortalKerangka nama={dashboard.student.name} inisial={dashboard.student.initials} unit={dashboard.student.unit} aktif="/" notifikasi={notifikasi}>
       <DataBelumLengkap kurang={diri.kurang} belumTertaut={!diri.data && !diri.error} pesan={diri.error} />
       <GreetingHero student={dashboard.student} />
+      <ArtikelTanggaKesuksesan />
       <PengingatAsasWali />
       <PengingatRaporWali />
       <BannerKeringananWali
@@ -62,18 +66,21 @@ export default async function DashboardPage() {
         namaWaliAwal={namaWaliDariDataDiri(diri.data)}
         noWaAwal={noWaDariDataDiri(diri.data)}
       />
-      <InformasiKeuanganBeranda
-        error={keuangan.error}
-        belumTerbayar={keuangan.ringkas.belumTerbayar}
-        terbayar={keuangan.ringkas.terbayar}
-        yatim={keuangan.yatim}
-      />
       <JadwalAsasWali kelas={dashboard.student.kelas} />
       <MateriHafalanAsasWali materi={materiHafalan.materi} galat={materiHafalan.galat} />
       <SegarkanPengajuan />
       {hasilTerbaru.length > 0 ? <UjianQiroahRiwayat baris={hasilTerbaru} profil={profil} varian="beranda" /> : null}
       <UjianBanner jadwal={dashboard.jadwalUjian} />
-      <BerandaRingkas data={dashboard} diri={diri} />
+      <BerandaRingkas
+        data={dashboard}
+        diri={diri}
+        keuangan={{
+          error: keuangan.error,
+          belumTerbayar: keuangan.ringkas.belumTerbayar,
+          terbayar: keuangan.ringkas.terbayar,
+          yatim: keuangan.yatim,
+        }}
+      />
     </PortalKerangka>
   )
 }
