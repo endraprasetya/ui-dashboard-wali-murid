@@ -14,6 +14,7 @@ const navItems = [
   { label: 'Tertib', href: '/tertib' },
   { label: 'Keuangan', href: '/keuangan' },
   { label: 'Pengumuman', href: '/pengumuman' },
+  { label: 'Artikel', href: '/artikel' },
   { label: 'Pengaduan', href: '/pengaduan' },
 ]
 

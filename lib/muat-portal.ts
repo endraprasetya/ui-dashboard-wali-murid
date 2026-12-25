@@ -31,6 +31,7 @@ export type BagianPortal =
   | 'profil'
   | 'keuangan'
   | 'pengumuman'
+  | 'artikel'
   | 'pengaduan'
 
 const sukses = (hasil: { error: string | null }) => hasil.error == null

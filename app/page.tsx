@@ -1,6 +1,7 @@
 import { DataBelumLengkap } from '@/components/dashboard/data-belum-lengkap'
 import { BerandaRingkas } from '@/components/dashboard/beranda-ringkas'
-import { ArtikelTanggaKesuksesan } from '@/components/dashboard/artikel-tangga-kesuksesan'
+import { ArtikelBerandaKartu } from '@/components/dashboard/artikel-beranda-kartu'
+import { artikelUntukBeranda } from '@/lib/artikel-wali'
 import { GreetingHero } from '@/components/dashboard/greeting-hero'
 import { BannerKeringananWali } from '@/components/dashboard/banner-keringanan-wali'
 import { SegarkanPengajuan } from '@/components/dashboard/segarkan-pengajuan'
@@ -43,6 +44,8 @@ export default async function DashboardPage() {
     yatim: keuangan.yatim,
   })
   const hasilTerbaru = dashboard.rekapanUjian.filter((row) => dalamLimaHariSejakUjian(row.tanggal_ujian)).slice(0, 3)
+  const artikelBeranda = artikelUntukBeranda()
+
   const profil = {
     nama: dashboard.student.name,
     kelas: dashboard.student.kelas,
@@ -54,7 +57,7 @@ export default async function DashboardPage() {
     <PortalKerangka nama={dashboard.student.name} inisial={dashboard.student.initials} unit={dashboard.student.unit} aktif="/" notifikasi={notifikasi}>
       <DataBelumLengkap kurang={diri.kurang} belumTertaut={!diri.data && !diri.error} pesan={diri.error} />
       <GreetingHero student={dashboard.student} />
-      <ArtikelTanggaKesuksesan />
+      {artikelBeranda ? <ArtikelBerandaKartu artikel={artikelBeranda} /> : null}
       <PengingatAsasWali />
       <PengingatRaporWali />
       <BannerKeringananWali
